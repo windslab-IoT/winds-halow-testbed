@@ -62,12 +62,20 @@ sudo ip route add 192.168.12.0/24 via 192.168.8.1 dev enp5s0
 
 ## Board firmware (EKH05)
 
-Each `apply_*.sh` script patches the board project so the matching `.c` file starts on boot.
+The board runs the Morse Micro **EKH05-Demo** example (MM-IoT CMSIS pack 1.11.0, `HaLow_example_spi`). The scripts copy each `.c` file into the project and patch `peripherals.c` so the task starts on boot. Run them on the PC, **in this order**:
 
-- Copy the `.c` files into the project's `src/` folder.
-- Run the `apply_*.sh` scripts.
-- Run `fix_sockets.sh`. It raises the lwIP UDP socket limit; without it, the sensor fails with `socket() failed`.
-- Clean, build and flash.
+```bash
+cd firmware
+bash apply_cam.sh      # camera        -> UDP 5006
+bash apply_temp.sh     # temperature   -> UDP 5005
+bash apply_rtest.sh    # relay test    -> UDP 5008
+bash apply_led.sh      # LED on PE10   <- UDP 5009
+bash fix_sockets.sh    # lwIP limits: MEMP_NUM_UDP_PCB / MEMP_NUM_NETCONN = 10
+```
+
+Each script checks whether its part is already there, so running it again is safe. Then in STM32CubeIDE: **Clean, Build, Flash**. Without `fix_sockets.sh` the board prints `socket() failed`, because the default lwIP limit is 5 UDP sockets.
+
+The campus map needs no firmware; it runs only on the gateway.
 
 Wi-Fi settings (SSID / password / IP) live in the project's own `configs.c`. **They are not stored in this repository.**
 
