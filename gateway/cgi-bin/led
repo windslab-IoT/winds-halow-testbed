@@ -1,0 +1,10 @@
+#!/bin/sh
+# Switch the LED on a node. Needs ?s=<session>&ip=<node ip>&cmd=<on|off|blink|status>
+. "${HALOW_LIB:-/usr/lib/halow}/common.sh"
+require_auth
+json_headers
+IP=$(get_param ip)
+CMD=$(get_param cmd)
+echo "$IP" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' || { echo '{"error":"bad ip"}'; exit 0; }
+case "$CMD" in on | off | blink | status) ;; *) echo '{"error":"bad cmd"}'; exit 0 ;; esac
+lua "${HALOW_LIB:-/usr/lib/halow}/led-cmd.lua" "$IP" "$CMD"

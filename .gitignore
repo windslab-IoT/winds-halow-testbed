@@ -1,0 +1,7 @@
+# never commit results, backups or secrets
+*.tar.gz
+relay_results/
+winds-backup-*/
+*.log
+*.csv
+.env

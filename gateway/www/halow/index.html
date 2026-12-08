@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiNDS Lab · HaLow IoT Sensor Gateway</title>
+<link rel="icon" href="winds-logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+  :root { --ink:#1B1530; --muted:#5C5570; --line:#E6E3EE; --soft:#F0EDF5; --bg:#F6F7FB;
+          --purple:#8B1E7F; --purple-d:#7A1A6F; --purple-l:#F3E6F1; --blue:#1E9BD7; --blue-d:#145F88;
+          --green:#1F6B3A; --green-l:#E7F6EC; --red:#9B2C2C; --red-l:#FDECEC; --orange:#C2410C; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Ubuntu, sans-serif; color: var(--ink); background: var(--bg); }
+  a { color: #1E7FB8; } a:hover { color: #155E8A; }
+  [hidden] { display: none !important; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card h2 { margin: 0; font-size: 17px; font-weight: 700; }
+  .label { font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .on { background: var(--green-l); color: var(--green); } .on .dot { background: #22A05A; }
+  .off { background: var(--red-l); color: var(--red); } .off .dot { background: #D64545; }
+  .muted { color: var(--muted); }
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--soft); font-size: 14px; }
+  .kv:last-child { border-bottom: 0; } .kv span:first-child { color: var(--muted); } .kv span:last-child { font-weight: 600; text-align: right; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; padding: 9px 14px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; border: 1px solid #D6D1E2; background: #fff; color: #3D3852; }
+  .btn.primary { background: var(--purple); border-color: var(--purple); color: #fff; }
+  .btn.active { background: var(--purple-l); border-color: var(--purple); color: var(--purple-d); font-weight: 700; }
+  .btn:hover { filter: brightness(.97); }
+
+  /* login */
+  #login { min-height: 100vh; display: flex; flex-wrap: wrap; }
+  .brand-side { flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 56px 64px; background: #fff; border-right: 1px solid var(--line); }
+  .login-side { flex: 1 1 480px; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 56px 24px; }
+  .login-card { width: 100%; max-width: 420px; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 40px; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 20px 50px rgba(60,30,90,.08); }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field label { font-size: 14px; font-weight: 600; }
+  .field input { height: 48px; border: 1px solid #D6D1E2; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--ink); background: #FAFAFD; }
+  .field input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .err { background: var(--red-l); color: var(--red); border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 600; }
+  @media (max-width: 700px) { .brand-side { padding: 32px 24px; } .login-card { padding: 28px; } }
+
+  /* app */
+  header { background: #fff; border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1360px; margin: 0 auto; padding: 12px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  nav a.navl { padding: 10px 14px; border-radius: 8px; color: #3D3852; font-weight: 600; font-size: 14px; text-decoration: none; }
+  nav a.navl.cur { background: var(--purple-l); color: var(--purple-d); font-weight: 700; }
+  main { max-width: 1360px; margin: 0 auto; padding: 26px 32px 48px; display: flex; flex-direction: column; gap: 22px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 20px; }
+  .grid6 { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 16px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
+  @media (max-width: 1100px) { .grid6 { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+  @media (max-width: 900px) { .grid4, .grid2 { grid-template-columns: 1fr; } .grid6 { grid-template-columns: repeat(2, minmax(0,1fr)); } .bar, main { padding-left: 16px; padding-right: 16px; } }
+  .kpi { display: flex; flex-direction: column; gap: 10px; }
+  .kpi .big { font-size: 48px; font-weight: 800; line-height: 1; }
+  .kpi .big small { font-size: 22px; font-weight: 600; }
+  .rt-ctl { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; padding:16px; border-radius:14px; background:var(--bg); margin-bottom:16px; }
+  .rt-ctl label { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+  .rt-ctl select, .rt-ctl input { height:40px; border:1px solid #D6D1E2; border-radius:8px; padding:0 10px; font:inherit; font-size:14px; color:var(--ink); background:#fff; text-transform:none; letter-spacing:0; }
+  .hop { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; margin-bottom:16px; }
+  .hop .box { padding:8px 14px; border-radius:10px; background:var(--purple-l); color:var(--purple-d); font-weight:700; }
+  .hop .lnk { display:flex; flex-direction:column; align-items:center; font-size:12px; color:var(--muted); min-width:90px; }
+  .hop .lnk b { color:var(--ink); font-size:13px; }
+  .ledbtn { flex:1; min-width:100px; padding:13px 14px; border:0; border-radius:12px; font:inherit; font-weight:700; font-size:15px; color:#fff; cursor:pointer; }
+  .ledbtn:disabled { opacity:.5; cursor:wait; }
+  #mapBox { height: 640px; border-radius: 14px; border: 1px solid var(--line); background: #EAE7F0; z-index: 0; }
+  #mapBox.placing, #mapBox.placing .leaflet-interactive { cursor: crosshair !important; }
+  .mk { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff;
+        font-weight: 800; font-size: 14px; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.4); position: relative; }
+  .mk-gateway { background: var(--purple); } .mk-relay { background: #1F6FB2; } .mk-node { background: #1E8E5A; }
+  .mk.off { background: #9A96A8; }
+  .mk.on::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 3px solid currentColor; opacity: .35; }
+  .mk-gateway.on { color: var(--purple); } .mk-relay.on { color: #1F6FB2; } .mk-node.on { color: #1E8E5A; }
+  .mk span { color: #fff; }
+  .mk-l { position: absolute; top: 36px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #fff; color: var(--ink);
+          font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .lk-tip { background: #fff; border: 1px solid #D6D1E2; border-radius: 6px; font-weight: 700; font-size: 12px; padding: 2px 7px; color: var(--ink); box-shadow: none; }
+  .lk-tip::before { display: none; }
+  .mtype { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; }
+  .kpi.hero { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .kpi.hero .label, .kpi.hero .muted { color: #F3D9EF; }
+  .row2 { display: flex; flex-wrap: wrap; gap: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 900px; }
+  th { text-align: left; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; padding: 10px 12px; }
+  td { padding: 14px 12px; border-top: 1px solid var(--soft); }
+  tr.node { cursor: pointer; } tr.node:hover td { background: #FAF5FA; }
+  tr.stale td { opacity: .55; }
+  .sig { display: flex; align-items: center; gap: 10px; } .sig .track { width: 70px; height: 8px; border-radius: 4px; background: #EEEBF3; } .sig .fill { height: 8px; border-radius: 4px; background: var(--blue); }
+  .chart { display: flex; gap: 10px; margin-top: 18px; }
+  .yax { display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; color: var(--muted); text-align: right; min-width: 44px; }
+  .xax { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .chart svg { flex: 1; display: block; min-width: 0; }
+  .empty { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; border: 1px dashed var(--line); border-radius: 10px; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 220px; margin-top: 18px; border-bottom: 1px solid var(--line); }
+  .bars .col { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 100%; }
+  .bars .s { width: 45%; background: var(--blue); border-radius: 4px 4px 0 0; }
+  .bars .d { width: 45%; background: var(--orange); border-radius: 4px 4px 0 0; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: #3D3852; } .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .hbar { display: flex; align-items: center; gap: 12px; font-size: 14px; } .hbar .track { flex: 1; height: 14px; border-radius: 7px; background: #EEEBF3; } .hbar .fill { height: 14px; border-radius: 7px; background: var(--purple); }
+  .info4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0 32px; }
+  @media (max-width: 900px) { .info4 { grid-template-columns: 1fr; } }
+  .head4 { display: grid; grid-template-columns: repeat(4, auto); gap: 12px 32px; font-size: 14px; }
+  @media (max-width: 900px) { .head4 { grid-template-columns: repeat(2, auto); } }
+  footer { text-align: center; font-size: 13px; color: var(--muted); padding-top: 8px; }
+  @keyframes ledblink { 50% { background:#ECEAF2; box-shadow:none; border-color:#D6D1E2; } }
+</style>
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<script src="leaflet/leaflet.js"></script>
+</head>
+<body>
+
+<!-- ============ 1. LOGIN ============ -->
+<div id="login" hidden>
+  <div class="brand-side">
+    <div style="display:flex;flex-direction:column;gap:28px;padding:40px 0">
+      <div style="width:440px;max-width:100%">
+        <img src="winds-logo-mark.png" alt="WiNDS Lab" style="width:100%;height:auto;display:block">
+        <div style="margin-top:10px;text-align:center;font-family:Arial,Helvetica,sans-serif;font-style:italic;font-size:19px;letter-spacing:.01em;color:#55505F">Wireless Networks and Distributed Systems Lab</div>
+      </div>
+      <h1 style="margin:0;font-size:44px;line-height:1.12;font-weight:800;max-width:520px">HaLow IoT Sensor Gateway</h1>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <span class="pill" style="background:#F3E6F1;color:#7A1A6F">802.11ah · Sub-1 GHz</span>
+        <span class="pill" style="background:#E3F2FA;color:#145F88">Wi-Fi HaLow</span>
+      </div>
+    </div>
+  </div>
+  <div class="login-side">
+    <form class="login-card" id="loginForm" autocomplete="on">
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <h2 style="margin:0;font-size:26px;font-weight:700">Sign in</h2>
+        <p class="muted" style="margin:0;font-size:15px">Enter the gateway password to open the dashboard.</p>
+      </div>
+      <div class="err" id="loginErr" hidden></div>
+      <div class="field"><label for="user">Username</label><input id="user" name="username" type="text" value="root" autocomplete="username"></div>
+      <div class="field"><label for="pass">Password</label><input id="pass" name="password" type="password" placeholder="Your password" autocomplete="current-password"></div>
+      <button type="submit" class="btn primary" id="loginBtn" style="height:50px;font-size:16px;font-weight:700">Sign in</button>
+      <div class="muted" style="display:flex;align-items:center;gap:10px;font-size:13px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        Only lab members with the gateway password can sign in.
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div id="app" hidden>
+  <header>
+    <div class="bar">
+      <div style="display:flex;align-items:center;gap:18px">
+        <img src="winds-logo.png" alt="WiNDS Lab" style="height:52px;width:auto">
+        <div style="width:1px;height:36px;background:var(--line)"></div>
+        <div>
+          <div style="font-size:18px;font-weight:700">HaLow IoT Sensor Gateway</div>
+          <div class="muted" style="font-size:13px">IIT (ISM) Dhanbad · IEEE 802.11ah testbed</div>
+        </div>
+      </div>
+      <nav>
+        <a class="navl" id="navDash" href="#/">Dashboard</a>
+        <a class="navl" id="navNodes" href="#/">Nodes</a>
+        <a class="navl" id="navMap" href="#/map">Map</a>
+        <a class="navl" href="/cgi-bin/luci/admin/status/overview">Router settings</a>
+        <span class="pill on" id="gwPill" style="margin-left:8px"><span class="dot"></span><span id="gwText">Gateway online</span></span>
+        <button class="btn" id="logoutBtn" type="button">Log out</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============ 2. DASHBOARD ============ -->
+  <main id="dash" hidden>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div><h1 style="margin:0;font-size:28px;font-weight:800">Overview</h1>
+        <p class="muted" style="margin:6px 0 0;font-size:15px">Readings refresh every 3 seconds</p></div>
+    </div>
+
+    <div class="grid4">
+      <div class="card kpi hero"><div class="label">Temperature</div><div class="big" id="kTemp">--<small> °C</small></div><div class="muted" id="kTempNote">Waiting for a sensor reading</div></div>
+      <div class="card kpi"><div class="label">Humidity</div><div class="big" style="color:var(--blue-d)" id="kHum">--<small> %</small></div><div class="muted" id="kHumNote">Built-in SHT40 sensor</div></div>
+      <div class="card kpi"><div class="label">Nodes online</div><div class="big" id="kNodes">--</div><div class="muted" id="kNodesNote">&nbsp;</div></div>
+      <div class="card kpi"><div class="label">HaLow link</div><div style="font-size:32px;font-weight:800;line-height:1.2" id="kLink">--</div><div class="muted" id="kLinkNote">&nbsp;</div></div>
+    </div>
+
+    <div class="row2">
+      <section class="card" style="flex:999 1 640px;min-width:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <h2>Temperature trend</h2>
+          <div style="display:flex;gap:6px" id="ranges">
+            <button type="button" class="btn active" data-r="900">15 min</button>
+            <button type="button" class="btn" data-r="3600">1 h</button>
+            <button type="button" class="btn" data-r="10800">3 h</button>
+          </div>
+        </div>
+        <div id="trend"></div>
+      </section>
+      <section class="card" style="flex:1 1 320px;min-width:0">
+        <h2 style="margin-bottom:10px">Gateway</h2>
+        <div class="kv"><span>Model</span><span id="gModel">--</span></div>
+        <div class="kv"><span>Hostname</span><span id="gHost">--</span></div>
+        <div class="kv"><span>LAN address</span><span id="gLan">--</span></div>
+        <div class="kv"><span>SSID</span><span id="gSsid">--</span></div>
+        <div class="kv"><span>Firmware</span><span id="gFw">--</span></div>
+        <div class="kv"><span>Uptime</span><span id="gUp">--</span></div>
+      </section>
+    </div>
+
+    <section class="card" id="nodesCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+        <h2>Connected HaLow nodes</h2><span class="muted" style="font-size:13px">Click a node to see its details</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Status</th><th>Node</th><th>MAC address</th><th>IP address</th><th>Signal</th><th>TX rate</th><th>Temperature</th><th></th></tr></thead>
+          <tbody id="nodeRows"><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card" id="meshCard" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+        <h2>Relay links (802.11s mesh)</h2><span class="muted" style="font-size:13px" id="meshNote">HaLow relays linked to this gateway</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Status</th><th>Relay</th><th>MAC address</th><th>Signal</th><th>TX rate</th><th>Gateway → relay</th><th>Relay → gateway</th><th>Nodes via relay</th></tr></thead>
+          <tbody id="meshRows"></tbody>
+        </table>
+      </div>
+    </section>
+    <footer>WiNDS Lab · Wireless Networks and Distributed Systems Lab · IIT (ISM) Dhanbad</footer>
+  </main>
+
+  <!-- ============ MAP ============ -->
+  <main id="mapv" hidden>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div><h1 style="margin:0;font-size:28px;font-weight:800">Campus map</h1>
+        <p class="muted" style="margin:6px 0 0;font-size:15px">IIT (ISM) Dhanbad campus · where each HaLow device is, its status and its links</p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" id="mCampus" type="button">Campus</button>
+        <button class="btn" id="mEdit" type="button">Move devices</button>
+        <button class="btn" id="mSaveView" type="button" title="Open the map at this position next time">Save this view</button>
+      </div>
+    </div>
+    <section class="card" style="padding:14px">
+      <div class="muted" id="mNote" style="font-size:13px;margin:0 4px 10px">Click "Place on map" next to a device below, then click its spot on the map.</div>
+      <div id="mapBox"></div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin:12px 4px 0" class="muted">
+        <span><span class="mtype" style="background:var(--purple)">G</span> Gateway</span>
+        <span><span class="mtype" style="background:#1F6FB2">R</span> Relay</span>
+        <span><span class="mtype" style="background:#1E8E5A">N</span> Node</span>
+        <span><span class="mtype" style="background:#9A96A8">·</span> Offline / no data</span>
+        <span>Solid line = active link (signal · distance) · dashed = no link right now</span>
+      </div>
+    </section>
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+        <h2>Devices</h2><span class="muted" style="font-size:13px" id="mLinks"></span>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Status</th><th>Device</th><th>Type</th><th>Position</th><th>Distance to gateway</th><th></th></tr></thead>
+          <tbody id="mRows"></tbody>
+        </table>
+      </div>
+      <div class="rt-ctl" id="mCoordBar" style="margin:16px 0 0" hidden>
+        <label style="flex:1 1 260px">Position of <span id="mCoordName" style="text-transform:none"></span> (latitude, longitude)
+          <input id="mCoord" placeholder="e.g. 23.8080, 86.4385  (copy from Google Maps)"></label>
+        <button type="button" class="btn primary" id="mCoordSave">Save position</button>
+        <button type="button" class="btn" id="mCoordCancel">Cancel</button>
+      </div>
+      <div class="rt-ctl" style="margin:16px 0 0">
+        <label style="flex:1 1 200px">Add another device<input id="mNewName" maxlength="40" placeholder="e.g. Relay 2 (rooftop)"></label>
+        <label>Type<select id="mNewType"><option value="relay">Relay</option><option value="node">Node</option><option value="gateway">Gateway</option></select></label>
+        <button type="button" class="btn" id="mNewAdd">Add and place on map</button>
+      </div>
+    </section>
+    <footer>WiNDS Lab · Wireless Networks and Distributed Systems Lab · IIT (ISM) Dhanbad</footer>
+  </main>
+
+  <!-- ============ 3. NODE DETAILS ============ -->
+  <main id="node" hidden>
+    <div style="display:flex;align-items:center;gap:10px;font-size:14px" class="muted">
+      <a href="#/" style="font-weight:600;text-decoration:none">← Dashboard</a><span>/</span><span>Nodes</span><span>/</span><span style="color:var(--ink);font-weight:600" id="nCrumb">--</span>
+    </div>
+
+    <section class="card" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+          <h1 style="margin:0;font-size:30px;font-weight:800" id="nName">--</h1>
+          <span class="pill on" id="nPill"><span class="dot"></span><span id="nPillText">--</span></span>
+        </div>
+        <div style="font-size:15px;color:#4A4360">HaLow station · Morse Micro EKH05 sensor node</div>
+      </div>
+      <div class="head4">
+        <div><div class="label">MAC</div><div style="font-weight:600;font-family:ui-monospace,monospace" id="nMac">--</div></div>
+        <div><div class="label">IP address</div><div style="font-weight:600" id="nIp">--</div></div>
+        <div><div class="label">TX rate</div><div style="font-weight:600" id="nRate">--</div></div>
+        <div><div class="label">Connected for</div><div style="font-weight:600" id="nConn">--</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        <h2>Sensor data over UDP (application layer)</h2>
+        <span class="muted" style="font-size:13px" id="uNote">Counted from the sequence number in each datagram</span>
+      </div>
+      <div class="grid4" id="uKpis"></div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        <h2>Camera over UDP (application layer)</h2>
+        <span class="muted" style="font-size:13px" id="cNote">Each JPEG is sent as numbered 1 KB UDP chunks</span>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:stretch">
+        <div id="cBox" style="flex:1 1 320px;max-width:520px;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#1C1830;display:flex;align-items:center;justify-content:center;color:#B9B3CC;font-size:14px;text-align:center;padding:0">No camera pictures from this node yet</div>
+        <div id="cKpis" style="flex:1 1 320px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-content:start"></div>
+      </div>
+    </section>
+
+    <section class="card" id="ledCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        <h2>Remote LED (actuator over UDP)</h2>
+        <span class="muted" style="font-size:13px" id="lNote">Gateway sends the command, the node answers with an ACK</span>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:stretch">
+        <div style="flex:1 1 300px;max-width:520px;display:flex;flex-direction:column;gap:16px;padding:22px;border-radius:14px;background:var(--bg)">
+          <div style="display:flex;align-items:center;gap:16px">
+            <div id="lBulb" style="width:56px;height:56px;border-radius:50%;border:3px solid #D6D1E2;background:#ECEAF2;transition:background .2s,box-shadow .2s"></div>
+            <div><div class="label">LED on the board</div><div id="lState" style="font-size:28px;font-weight:800">--</div></div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button id="lOn" type="button" class="ledbtn" style="background:var(--green)">Turn on</button>
+            <button id="lOff" type="button" class="ledbtn" style="background:var(--orange)">Turn off</button>
+            <button id="lBlink" type="button" class="ledbtn" style="background:var(--purple)">Blink</button>
+            <button id="lStat" type="button" class="ledbtn" style="background:#7A7590">Check</button>
+          </div>
+          <div class="muted" style="font-size:13px">"Check" asks the node for the LED's real state without changing it.</div>
+        </div>
+        <div id="lKpis" style="flex:1 1 320px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-content:start"></div>
+      </div>
+    </section>
+
+    <section class="card" id="rtCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        <h2>Relay test (application-layer UDP traffic)</h2>
+        <span class="muted" style="font-size:13px" id="rtNote">Numbered UDP packets, echoed back by the gateway</span>
+      </div>
+      <div class="hop" id="rtPath"></div>
+      <div class="rt-ctl">
+        <label>Packet size<select id="rtSize"><option value="64">64 bytes</option><option value="200">200 bytes</option><option value="500">500 bytes</option><option value="1000">1000 bytes</option><option value="1400">1400 bytes</option></select></label>
+        <label>Rate<select id="rtRate"><option value="1000">1 packet/s</option><option value="200">5 packets/s</option><option value="100">10 packets/s</option><option value="50">20 packets/s</option><option value="20">50 packets/s</option></select></label>
+        <label style="flex:1 1 200px">Run label (for the log)<input id="rtLabel" maxlength="40" placeholder="e.g. relay ON 1.2 km"></label>
+        <button type="button" class="btn primary" id="rtApply">Apply</button>
+        <button type="button" class="btn" id="rtRun">Stop</button>
+        <button type="button" class="btn" id="rtReset" title="Start counting again from zero">New run</button>
+        <a class="btn" id="rtCsv" href="#" download>Download log (CSV)</a>
+      </div>
+      <div class="grid4" id="rtKpis"></div>
+    </section>
+
+    <h2 style="margin:4px 0 -8px;font-size:17px;font-weight:700" id="rlHead">Radio link counters (from the gateway)</h2>
+    <div class="grid6" id="nKpis"></div>
+
+    <div class="grid2">
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <h2>Gateway → node packets per minute</h2>
+          <div class="legend"><span><i style="background:var(--blue)"></i>Sent</span><span><i style="background:var(--orange)"></i>Dropped</span></div>
+        </div>
+        <div id="nBars"></div>
+      </section>
+      <section class="card"><h2>Signal strength (RSSI)</h2><div id="nRssi"></div></section>
+      <section class="card"><h2>Temperature from this node</h2><div id="nTemp"></div></section>
+      <section class="card" style="display:flex;flex-direction:column;gap:14px">
+        <h2>TX rate usage — share of samples</h2>
+        <div id="nRates" style="display:flex;flex-direction:column;gap:14px"></div>
+        <div class="muted" style="font-size:13px">Sampled every 30 s from the gateway</div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2 style="margin-bottom:12px">Link details</h2>
+      <div class="info4" id="nDetails"></div>
+    </section>
+    <footer>WiNDS Lab · Wireless Networks and Distributed Systems Lab · IIT (ISM) Dhanbad</footer>
+  </main>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ACTIVE_MS = 30000;
+let SID = '', timer = null, range = 900, curMac = '';
+
+/* ---------- session ---------- */
+function store(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+function ubus(sid, obj, method, args) {
+  return fetch('/ubus', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'call', params: [sid, obj, method, args || {}] }) }).then(r => r.json());
+}
+function setSid(s) {
+  SID = s || ''; store('winds_sid', SID || null);
+  if (SID) document.cookie = 'sysauth_http=' + SID + '; path=/cgi-bin/luci';
+}
+async function doLogin(ev) {
+  ev.preventDefault();
+  $('loginErr').hidden = true; $('loginBtn').disabled = true; $('loginBtn').textContent = 'Signing in…';
+  try {
+    const r = await ubus('00000000000000000000000000000000', 'session', 'login',
+      { username: $('user').value, password: $('pass').value, timeout: 3600 });
+    const res = r && r.result;
+    if (res && res[0] === 0 && res[1] && res[1].ubus_rpc_session) {
+      setSid(res[1].ubus_rpc_session); $('pass').value = ''; location.hash = '#/'; route();
+    } else showLoginError('Wrong username or password.');
+  } catch (e) { showLoginError('Could not reach the gateway.'); }
+  $('loginBtn').disabled = false; $('loginBtn').textContent = 'Sign in';
+}
+function showLoginError(msg) { $('loginErr').textContent = msg; $('loginErr').hidden = false; }
+function logout() {
+  if (SID) ubus(SID, 'session', 'destroy', {}).catch(() => {});
+  document.cookie = 'sysauth_http=; path=/cgi-bin/luci; max-age=0';
+  setSid(''); location.hash = '#/login'; route();
+}
+function needLogin(msg) { setSid(''); location.hash = '#/login'; route(); if (msg) showLoginError(msg); }
+async function api(path) {
+  const r = await fetch(path + (path.includes('?') ? '&' : '?') + 's=' + SID, { cache: 'no-store' });
+  if (r.status === 401) { needLogin('Your session has expired. Please sign in again.'); throw new Error('auth'); }
+  return r.json();
+}
+
+/* ---------- formatting ---------- */
+const fmtDur = s => { if (s == null) return '--'; s = Math.max(0, Math.round(s));
+  if (s < 60) return s + ' s'; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? d + ' d ' + h + ' h' : h ? h + ' h ' + m + ' m' : m + ' m ' + (s % 60) + ' s'; };
+const fmtNum = n => n == null ? '--' : Number(n).toLocaleString('en-IN');
+const fmtBytes = b => b == null ? '--' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
+const encName = e => !e ? '--' : /sae/.test(e) ? 'WPA3-SAE' : /owe/.test(e) ? 'OWE' : /psk/.test(e) ? 'WPA2-PSK' : e === 'none' ? 'Open' : e;
+// Morse Micro reports HaLow rates as 5 GHz VHT rates x20 (1/2/4/8 MHz -> 20/40/80/160 MHz).
+function halowRate(txt) {
+  if (!txt) return '--';
+  const m = txt.match(/^([\d.]+)\s*MBit\/s/i);
+  if (!m) return txt;
+  const rate = parseFloat(m[1]) / 20;
+  const mcs = (txt.match(/MCS\s*(\d+)/i) || [])[1];
+  const bw = (txt.match(/(\d+)MHz/i) || [])[1];
+  const gi = /short GI/i.test(txt) ? ' · SGI' : '';
+  return (rate < 10 ? rate.toFixed(2) : rate.toFixed(1)) + ' Mbit/s' +
+    (mcs != null ? ' · MCS ' + mcs : '') + (bw ? ' · ' + (bw / 20) + ' MHz' : '') + gi;
+}
+const halowRateShort = txt => halowRate(txt).split(' · ')[0];
+const online = st => st && (st.inactive == null || st.inactive < ACTIVE_MS);
+const sigPct = s => s == null ? 0 : Math.max(5, Math.min(100, (s + 95) / 60 * 100));
+function nodeName(mac, ip, sensors, leases) {
+  const s = sensors.find(x => x.ip === ip && x.id && x.id !== '-'); if (s) return s.id;
+  const l = leases.find(x => x.mac.toLowerCase() === mac.toLowerCase()); if (l && l.name && l.name !== '*') return l.name;
+  return 'node-' + mac.replace(/:/g, '').slice(-4);
+}
+
+/* ---------- charts ---------- */
+function lineChart(pts, opt) {
+  // pts: [[ts, value], ...]
+  const h = opt.h || 220;
+  if (!pts || pts.length < 2) return `<div class="chart"><div class="empty" style="height:${h}px;flex:1">${esc(opt.empty || 'Waiting for data…')}</div></div>`;
+  let lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1]));
+  const pad = Math.max((hi - lo) * 0.15, opt.minSpan || 0.5); lo -= pad; hi += pad;
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0], W = 800;
+  const x = t => ((t - t0) / Math.max(1, t1 - t0) * W).toFixed(1), y = v => ((hi - v) / (hi - lo) * h).toFixed(1);
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]) + ' ' + y(p[1])).join(' ');
+  const area = opt.area ? `<path d="${d} L${W} ${h} L0 ${h} Z" fill="${opt.color}" fill-opacity="0.10"/>` : '';
+  const ticks = [0, 1, 2, 3].map(k => hi - (hi - lo) * k / 3);
+  const span = t1 - t0;
+  return `<div class="chart"><div class="yax" style="height:${h}px">${ticks.map(v => `<span>${v.toFixed(opt.dec == null ? 1 : opt.dec)}${opt.unit || ''}</span>`).join('')}</div>
+    <svg viewBox="0 0 ${W} ${h}" preserveAspectRatio="none" style="height:${h}px" role="img" aria-label="${esc(opt.label)}">
+      ${[0, 1, 2, 3].map(k => `<line x1="0" x2="${W}" y1="${(k * h / 3).toFixed(1)}" y2="${(k * h / 3).toFixed(1)}" stroke="#EEEBF3" vector-effect="non-scaling-stroke"/>`).join('')}
+      ${area}<path d="${d}" fill="none" stroke="${opt.color}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg></div>
+    <div class="xax" style="margin-left:54px"><span>${fmtDur(span)} ago</span><span>${fmtDur(span / 2)} ago</span><span>now</span></div>`;
+}
+
+/* ---------- dashboard ---------- */
+async function refreshDash() {
+  const d = await api('/cgi-bin/status?range=' + range);
+  setGw(true);
+  const sensors = d.sensors || [], leases = d.leases || [], st = d.stations || [];
+  const ipOf = mac => (leases.find(l => l.mac.toLowerCase() === mac.toLowerCase()) || {}).ip;
+
+  // KPIs
+  const latest = sensors.slice().sort((a, b) => b.ts - a.ts)[0];
+  if (latest) {
+    const age = d.now - latest.ts, stale = age > 30;
+    const who = latest.id !== '-' ? latest.id : latest.ip;
+    if (stale) {
+      $('kTemp').innerHTML = '--<small> °C</small>';
+      $('kTempNote').textContent = 'Sensor not sending · last value ' + latest.temp.toFixed(1) + ' °C, ' + fmtDur(age) + ' ago (' + who + ')';
+    } else {
+      $('kTemp').innerHTML = latest.temp.toFixed(1) + '<small> °C</small>';
+      $('kTempNote').textContent = who + ' · updated ' + fmtDur(age) + ' ago';
+    }
+    $('kHum').innerHTML = latest.hum != null ? latest.hum.toFixed(1) + '<small> %</small>' : '--<small> %</small>';
+  }
+  // nodes that reach the gateway through a relay: they have a DHCP lease and send data,
+  // but are not radio stations of this gateway
+  const app = d.app || {}, rtn = (app.rtest || {}).nodes || {};
+  const lastApp = ip => Math.max(0, ...[(app.udp || {})[ip], (app.cam || {})[ip], rtn[ip]].filter(Boolean).map(x => x.last_ts || 0));
+  const direct = new Set(st.map(s => s.mac.toLowerCase()));
+  const relayed = (d.mesh || []).length ? leases.filter(l => !direct.has(l.mac.toLowerCase()) && d.now - lastApp(l.ip) <= 30) : [];
+  const on = st.filter(online);
+  $('kNodes').innerHTML = (on.length + relayed.length) + `<small class="muted"> / ${st.length + relayed.length}</small>`;
+  const offN = st.length - on.length;
+  $('kNodesNote').textContent = st.length + relayed.length === 0 ? 'No HaLow nodes connected' : offN ? offN + ' node' + (offN > 1 ? 's' : '') + ' offline'
+    : relayed.length ? relayed.length + ' via relay' + (on.length ? ' · ' + on.length + ' direct' : '') : 'All nodes online';
+  $('kLink').textContent = 'Ch ' + (d.halow.channel || '--');
+  $('kLinkNote').textContent = (d.halow.ssid || '--') + ' · ' + encName(d.halow.enc);
+
+  // gateway
+  $('gModel').textContent = d.model || '--'; $('gHost').textContent = d.hostname; $('gLan').textContent = d.lan || '--';
+  $('gSsid').textContent = d.halow.ssid || '--'; $('gFw').textContent = d.fw || '--'; $('gUp').textContent = fmtDur(d.uptime);
+
+  // trend
+  $('trend').innerHTML = lineChart(d.trend.points, { color: '#8B1E7F', area: true, unit: '', label: 'Temperature trend',
+    empty: 'No temperature readings in this time range yet' });
+
+  // relay (mesh) links
+  const mesh = d.mesh || [];
+  $('meshCard').hidden = mesh.length === 0;
+  $('meshNote').textContent = 'Mesh ID: ' + (d.halow.mesh_id || '--') + ' · links from this gateway to its relays';
+  $('meshRows').innerHTML = mesh.map(m => {
+    const ok = m.plink === 'ESTAB' && online(m);
+    return `<tr><td><span class="pill ${ok ? 'on' : 'off'}"><span class="dot"></span>${ok ? 'Linked' : esc(m.plink || 'Down')}</span></td>
+      <td style="font-weight:700">relay-${esc(m.mac.replace(/:/g, '').slice(-4))}</td>
+      <td style="font-family:ui-monospace,monospace;font-size:13px">${esc(m.mac)}</td>
+      <td><div class="sig"><div class="track"><div class="fill" style="width:${sigPct(m.signal)}%"></div></div><span>${m.signal != null ? m.signal + ' dBm' : '--'}</span></div></td>
+      <td>${esc(halowRateShort(m.tx))}</td><td>${fmtNum(m.txp)} pkts${m.txf ? ' · ' + fmtNum(m.txf) + ' failed' : ''}</td><td>${fmtNum(m.rxp)} pkts</td>
+      <td style="font-weight:700">${mesh.length === 1 ? relayed.length : '--'}</td></tr>`;
+  }).join('');
+
+  // nodes table
+  const relayRows = relayed.map(l => {
+    const r = rtn[l.ip], sen = sensors.find(x => x.ip === l.ip);
+    return `<tr class="node" data-mac="${esc(l.mac)}">
+      <td><span class="pill on"><span class="dot"></span>Online · via relay</span></td>
+      <td style="font-weight:700">${esc(nodeName(l.mac, l.ip, sensors, leases))}</td>
+      <td style="font-family:ui-monospace,monospace;font-size:13px">${esc(l.mac)}</td>
+      <td>${esc(l.ip)}</td>
+      <td>${r && r.rssi != null ? `<div class="sig"><div class="track"><div class="fill" style="width:${sigPct(r.rssi)}%"></div></div><span>${r.rssi} dBm</span></div><div class="muted" style="font-size:12px">to its relay</div>` : '<span class="muted">via relay</span>'}</td>
+      <td class="muted">--</td>
+      <td style="font-weight:700;color:var(--purple-d)">${sen && d.now - sen.ts <= 30 ? sen.temp.toFixed(1) + ' °C' : '<span class="muted" style="font-weight:600">-- (no reading)</span>'}</td>
+      <td style="text-align:right"><a class="btn primary" href="#/node/${encodeURIComponent(l.mac)}">View details</a></td></tr>`;
+  }).join('');
+  $('nodeRows').innerHTML = (st.length || relayed.length) ? relayRows + st.map(s => {
+    const ip = ipOf(s.mac), ok = online(s), sen = sensors.find(x => x.ip === ip);
+    const status = ok ? 'Online' : 'Offline · ' + fmtDur(s.inactive / 1000);
+    return `<tr class="node ${ok ? '' : 'stale'}" data-mac="${esc(s.mac)}">
+      <td><span class="pill ${ok ? 'on' : 'off'}"><span class="dot"></span>${esc(status)}</span></td>
+      <td style="font-weight:700">${esc(nodeName(s.mac, ip, sensors, leases))}</td>
+      <td style="font-family:ui-monospace,monospace;font-size:13px">${esc(s.mac)}</td>
+      <td>${esc(ip || '--')}</td>
+      <td><div class="sig"><div class="track"><div class="fill" style="width:${sigPct(s.signal)}%"></div></div><span>${s.signal != null ? s.signal + ' dBm' : '--'}</span></div></td>
+      <td>${esc(halowRateShort(s.tx))}</td>
+      <td style="font-weight:700;color:var(--purple-d)">${sen && d.now - sen.ts <= 30 ? sen.temp.toFixed(1) + ' °C' : '<span class="muted" style="font-weight:600">-- (no reading)</span>'}</td>
+      <td style="text-align:right"><a class="btn primary" href="#/node/${encodeURIComponent(s.mac)}">View details</a></td></tr>`;
+  }).join('') : '<tr><td colspan="8" class="muted">No HaLow nodes connected</td></tr>';
+}
+
+/* ---------- node page ---------- */
+async function refreshNode() {
+  const d = await api('/cgi-bin/node?mac=' + encodeURIComponent(curMac));
+  setGw(true);
+  if (d.error) { $('nName').textContent = 'Unknown node'; return; }
+  const s = d.station, ip = d.lease && d.lease.ip;
+  const rtn = (d.rtest || {}).nodes || {};
+  const lastApp = Math.max(0, ...[(d.udp || {})[ip], (d.cam || {})[ip], rtn[ip]].filter(Boolean).map(x => x.last_ts || 0));
+  const viaRelay = !s && (d.mesh || []).length > 0 && ip && d.now - lastApp <= 30;
+  const ok = online(s) || viaRelay;
+  const name = d.id || (d.lease && d.lease.name && d.lease.name !== '*' ? d.lease.name : 'node-' + d.mac.replace(/:/g, '').slice(-4));
+  $('nName').textContent = name; $('nCrumb').textContent = name; $('nMac').textContent = d.mac; $('nIp').textContent = ip || '--';
+  $('nPill').className = 'pill ' + (ok ? 'on' : 'off');
+  $('nPillText').textContent = viaRelay ? 'Online · via relay · data ' + fmtDur(d.now - lastApp) + ' ago' : !s ? 'Disconnected' : ok ? 'Online · last heard ' + fmtDur(s.inactive / 1000) + ' ago' : 'Offline · last heard ' + fmtDur(s.inactive / 1000) + ' ago';
+  $('nRate').textContent = s ? halowRate(s.tx) : '--'; $('nConn').textContent = s ? fmtDur(s.connected) : '--';
+
+  $('rlHead').textContent = viaRelay ? 'Radio link counters — not available here: this node talks to the relay, not directly to the gateway' : 'Radio link counters (from the gateway)';
+  renderRelayTest(d, ip, s, viaRelay);
+  ledIp = ip || '';
+  if (!ledBusy) renderLed(d.led);
+
+  const ratio = s && s.txp ? (100 * (1 - (s.txf || 0) / s.txp)) : null;
+  const k = [
+    ['Gateway → node', fmtNum(s && s.txp), 'packets since connect', 'var(--blue-d)'],
+    ['Node → gateway', fmtNum(s && s.rxp), 'packets since connect', 'var(--blue-d)'],
+    ['Dropped', fmtNum(s && s.txf), 'gateway → node, failed', 'var(--orange)'],
+    ['Retries', fmtNum(s && s.txr), 'gateway → node', 'var(--ink)'],
+    ['Delivery ratio', ratio == null ? '--' : ratio.toFixed(1) + '%', 'gateway → node', 'var(--green)'],
+    ['Signal', s && s.signal != null ? s.signal + ' dBm' : '--', s && s.signal_avg != null ? 'avg ' + s.signal_avg + ' dBm' : 'current', 'var(--purple-d)']];
+  $('nKpis').innerHTML = k.map(x => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:8px">
+    <div class="label">${x[0]}</div><div style="font-size:28px;font-weight:800;color:${x[3]}">${esc(x[1])}</div><div class="muted" style="font-size:13px">${x[2]}</div></div>`).join('');
+
+  // UDP application-layer counters for this node
+  const u = (d.udp || {})[ip];
+  const uk = u ? [
+    ['Sent by node', fmtNum(u.received + u.lost), 'UDP datagrams (sequence numbers)', 'var(--blue-d)'],
+    ['Received by gateway', fmtNum(u.received), 'UDP datagrams', 'var(--green)'],
+    ['Lost', fmtNum(u.lost), 'missing sequence numbers', u.lost ? 'var(--orange)' : 'var(--ink)'],
+    ['Delivery ratio', (u.received + u.lost ? (100 * u.received / (u.received + u.lost)).toFixed(1) : '100.0') + '%',
+      'last datagram ' + fmtDur(d.now - u.last_ts) + ' ago', 'var(--green)']]
+    : [['Sent by node', '--', 'no UDP datagrams yet', 'var(--muted)'], ['Received by gateway', '--', '', 'var(--muted)'],
+       ['Lost', '--', '', 'var(--muted)'], ['Delivery ratio', '--', '', 'var(--muted)']];
+  $('uKpis').innerHTML = uk.map(x => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:8px;background:var(--bg)">
+    <div class="label">${x[0]}</div><div style="font-size:30px;font-weight:800;color:${x[3]}">${esc(x[1])}</div><div class="muted" style="font-size:13px">${esc(x[2])}</div></div>`).join('');
+
+  // camera frames over UDP (application layer)
+  const c = (d.cam || {})[ip], box = $('cBox');
+  if (c && c.frames_ok > 0) {
+    const key = ip + '/' + c.last_frame + '/' + c.last_ts;
+    let img = box.querySelector('img');
+    if (!img) { box.textContent = ''; img = document.createElement('img'); img.alt = 'Latest camera picture';
+      img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block'; box.appendChild(img); }
+    if (box.dataset.k !== key) { box.dataset.k = key; img.src = '/cgi-bin/camera?ip=' + encodeURIComponent(ip) + '&s=' + SID + '&f=' + c.last_frame; }
+  } else if (!box.querySelector('img')) box.textContent = 'No camera pictures from this node yet';
+  const fBad = c ? c.frames_bad + c.frames_missed : 0, cTot = c ? c.chunks_rx + c.chunks_lost : 0;
+  const ck = c ? [
+    ['Pictures received', fmtNum(c.frames_ok), 'complete JPEG frames', 'var(--green)'],
+    ['Pictures lost', fmtNum(fBad), c.frames_bad + ' incomplete · ' + c.frames_missed + ' never arrived', fBad ? 'var(--orange)' : 'var(--ink)'],
+    ['Chunks lost', fmtNum(c.chunks_lost), 'of ' + fmtNum(cTot) + ' UDP chunks', c.chunks_lost ? 'var(--orange)' : 'var(--ink)'],
+    ['Chunk delivery', (cTot ? (100 * c.chunks_rx / cTot).toFixed(1) : '100.0') + '%', 'UDP datagrams received', 'var(--green)']]
+    : [['Pictures received', '--', 'no camera data yet', 'var(--muted)'], ['Pictures lost', '--', '', 'var(--muted)'],
+       ['Chunks lost', '--', '', 'var(--muted)'], ['Chunk delivery', '--', '', 'var(--muted)']];
+  $('cKpis').innerHTML = ck.map(x => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:8px;background:var(--bg)">
+    <div class="label">${x[0]}</div><div style="font-size:30px;font-weight:800;color:${x[3]}">${esc(x[1])}</div><div class="muted" style="font-size:13px">${esc(x[2])}</div></div>`).join('');
+  $('cNote').textContent = c && c.frames_ok ? 'Latest picture #' + c.last_frame + ' · ' + fmtBytes(c.last_size) + ' in ' + c.last_chunks + ' chunks · arrived in ' + c.last_ms + ' ms · ' + fmtDur(d.now - c.last_ts) + ' ago'
+    : 'Each JPEG is sent as numbered 1 KB UDP chunks';
+
+  // packets per minute from collector samples
+  const h = d.history || [], bars = [];
+  for (let i = 1; i < h.length; i++) {
+    const dt = h[i].ts - h[i - 1].ts, ds = h[i].txp - h[i - 1].txp, df = (h[i].txf || 0) - (h[i - 1].txf || 0);
+    if (dt > 0 && ds >= 0 && df >= 0) bars.push({ s: ds * 60 / dt, f: df * 60 / dt });
+  }
+  const last = bars.slice(-24), max = Math.max(1, ...last.map(b => b.s));
+  $('nBars').innerHTML = last.length < 2 ? `<div class="empty" style="height:220px;margin-top:18px">Collecting packet counters (one sample every 30 s)…</div>` :
+    `<div class="bars">${last.map(b => `<div class="col" title="${b.s.toFixed(0)} sent / ${b.f.toFixed(1)} dropped per min">
+      <div class="s" style="height:${(b.s / max * 100).toFixed(1)}%"></div><div class="d" style="height:${b.f > 0 ? Math.max(2, b.f / max * 100).toFixed(1) : 0}%"></div></div>`).join('')}</div>
+     <div class="xax"><span>${fmtDur(last.length * 30)} ago</span><span>now</span></div>`;
+
+  $('nRssi').innerHTML = lineChart(h.filter(p => p.sig != null).map(p => [p.ts, p.sig]).slice(-60),
+    { color: '#1E9BD7', unit: ' dBm', dec: 0, minSpan: 3, label: 'Signal strength over time', empty: 'Collecting signal samples…' });
+  $('nTemp').innerHTML = lineChart((d.sensor || []).map(p => [p[0], p[1]]),
+    { color: '#8B1E7F', area: true, unit: ' °C', label: 'Temperature from this node', h: 200, empty: 'This node has not sent temperature readings yet' });
+
+  const counts = {}; h.forEach(p => { if (p.rate != null) counts[p.rate] = (counts[p.rate] || 0) + 1; });
+  const rates = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 6), tot = h.filter(p => p.rate != null).length;
+  $('nRates').innerHTML = rates.length ? rates.map(r => `<div class="hbar"><span style="width:110px;color:#3D3852">${esc(halowRateShort(r + ' MBit/s'))}</span>
+    <div class="track"><div class="fill" style="width:${(counts[r] / counts[rates[0]] * 100).toFixed(1)}%"></div></div>
+    <span style="width:56px;text-align:right;font-weight:700">${Math.round(counts[r] / tot * 100)}%</span></div>`).join('')
+    : '<div class="empty" style="height:160px">Collecting rate samples…</div>';
+
+  const det = [['TX rate (gateway → node)', s && halowRate(s.tx)], ['RX rate (node → gateway)', s && halowRate(s.rx)], ['TX bytes', s && fmtBytes(s.txb)], ['RX bytes', s && fmtBytes(s.rxb)],
+    ['Inactive time', s && s.inactive != null ? fmtDur(s.inactive / 1000) : null], ['Channel', d.halow.channel],
+    ['SSID', d.halow.ssid], ['Security', encName(d.halow.enc)]];
+  $('nDetails').innerHTML = det.map(x => `<div class="kv"><span>${x[0]}</span><span>${esc(x[1] || '--')}</span></div>`).join('');
+}
+
+/* ---------- remote LED ---------- */
+let ledIp = '', ledBusy = false;
+const LED_MODES = ['Off', 'On', 'Blinking'];
+function renderLed(l) {
+  const m = l ? l.mode : -1;
+  $('lState').textContent = !l ? 'No command sent yet' : LED_MODES[m] || '--';
+  $('lState').style.color = m === 1 ? 'var(--green)' : m === 2 ? 'var(--purple-d)' : 'var(--ink)';
+  const glow = m === 1 || m === 2;
+  $('lBulb').style.background = glow ? '#FFC93C' : '#ECEAF2';
+  $('lBulb').style.boxShadow = glow ? '0 0 22px 6px rgba(255,193,60,.55)' : 'none';
+  $('lBulb').style.borderColor = glow ? '#F2A900' : '#D6D1E2';
+  $('lBulb').style.animation = m === 2 ? 'ledblink 1s steps(1) infinite' : 'none';
+  const k = l ? [
+    ['Commands sent', fmtNum(l.sent), 'gateway → node', 'var(--blue-d)'],
+    ['Acknowledged', fmtNum(l.acked), l.failed ? l.failed + ' with no answer' : 'every command answered', l.failed ? 'var(--orange)' : 'var(--green)'],
+    ['Round-trip time', l.rtt_ms >= 0 ? l.rtt_ms + ' ms' : '--', 'last command → ACK', 'var(--purple-d)'],
+    ['Resends', fmtNum(l.retries), 'commands sent again (no ACK in 500 ms)', l.retries ? 'var(--orange)' : 'var(--ink)']]
+    : [['Commands sent', '0', 'gateway → node', 'var(--muted)'], ['Acknowledged', '--', '', 'var(--muted)'],
+       ['Round-trip time', '--', '', 'var(--muted)'], ['Resends', '--', '', 'var(--muted)']];
+  $('lKpis').innerHTML = k.map(x => `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:8px;background:var(--bg)">
+    <div class="label">${x[0]}</div><div style="font-size:30px;font-weight:800;color:${x[3]}">${esc(x[1])}</div><div class="muted" style="font-size:13px">${esc(x[2])}</div></div>`).join('');
+}
+const ledBtns = ['lOn', 'lOff', 'lBlink', 'lStat'];
+async function ledCmd(cmd) {
+  if (!ledIp || ledBusy) { if (!ledIp) $('lNote').textContent = 'This node has no IP address yet'; return; }
+  ledBusy = true; ledBtns.forEach(b => { $(b).disabled = true; });
+  $('lNote').textContent = 'Sending "' + cmd + '" to ' + ledIp + '…';
+  try {
+    const r = await api('/cgi-bin/led?ip=' + encodeURIComponent(ledIp) + '&cmd=' + cmd);
+    if (r.error) $('lNote').textContent = 'Error: ' + r.error;
+    else {
+      renderLed({ sent: r.sent, acked: r.acked, failed: r.failed, retries: r.retries, mode: r.mode, rtt_ms: r.rtt_ms, last_ts: r.last_ts, lit: r.lit });
+      $('lNote').textContent = r.ok ? 'Node confirmed "' + cmd + '" in ' + r.rtt_ms + ' ms' + (r.tries > 1 ? ' (try ' + r.tries + ')' : '')
+        : 'No answer from the node after ' + r.tries + ' tries — is it online?';
+    }
+  } catch (e) { $('lNote').textContent = 'Could not reach the gateway'; }
+  ledBusy = false; ledBtns.forEach(b => { $(b).disabled = false; });
+}
+$('lOn').addEventListener('click', () => ledCmd('on'));
+$('lOff').addEventListener('click', () => ledCmd('off'));
+$('lBlink').addEventListener('click', () => ledCmd('blink'));
+$('lStat').addEventListener('click', () => ledCmd('status'));
+
+/* ---------- relay test ---------- */
+let rtCfgShown = false, rtBusy = false, rtCfg = null, rtNoteAt = 0;
+function rtTile(t) { return `<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:8px;background:var(--bg)">
+  <div class="label">${t[0]}</div><div style="font-size:28px;font-weight:800;color:${t[3]}">${esc(t[1])}</div><div class="muted" style="font-size:13px">${esc(t[2])}</div></div>`; }
+function renderRelayTest(d, ip, s, viaRelay) {
+  const rt = d.rtest || {}, cfg = rt.cfg || null, r = ip ? (rt.nodes || {})[ip] : null;
+  const mesh = (d.mesh || []).slice().sort((a, b) => (b.signal || -200) - (a.signal || -200))[0];
+  rtCfg = cfg;
+  if (cfg && !rtCfgShown) {
+    rtCfgShown = true;
+    $('rtSize').value = String(cfg.size); $('rtRate').value = String(cfg.interval);
+    if (![...$('rtRate').options].some(o => o.value === String(cfg.interval))) $('rtRate').insertAdjacentHTML('beforeend', `<option value="${cfg.interval}">${(1000 / cfg.interval).toFixed(1)} packets/s</option>`);
+    $('rtLabel').value = (cfg.label || '').replace(/_/g, ' ');
+  }
+  if (cfg) { $('rtRun').textContent = cfg.run ? 'Stop' : 'Start'; $('rtRun').className = cfg.run ? 'btn' : 'btn primary'; }
+  $('rtCsv').href = ip ? '/cgi-bin/rtest?cmd=csv&ip=' + encodeURIComponent(ip) + '&s=' + SID : '#';
+
+  // path: node -> (relay) -> gateway, with the signal of each hop
+  const nodeSig = r && r.rssi != null ? r.rssi + ' dBm' : '--';
+  $('rtPath').innerHTML = viaRelay
+    ? `<span class="box">This node</span><span class="lnk"><b>${esc(nodeSig)}</b>hop 1 (HaLow)</span><span>→</span>
+       <span class="box">Relay ${mesh ? 'relay-' + esc(mesh.mac.replace(/:/g, '').slice(-4)) : ''}</span><span class="lnk"><b>${mesh && mesh.signal != null ? mesh.signal + ' dBm' : '--'}</b>hop 2 (mesh)</span><span>→</span>
+       <span class="box">Gateway</span><span class="muted" style="font-size:13px">2 hops through the relay</span>`
+    : `<span class="box">This node</span><span class="lnk"><b>${s && s.signal != null ? s.signal + ' dBm' : esc(nodeSig)}</b>HaLow</span><span>→</span>
+       <span class="box">Gateway</span><span class="muted" style="font-size:13px">${s ? 'direct link (1 hop)' : 'no radio link seen'}</span>`;
+
+  const k = r && r.sent > 0 ? [
+    ['Sent by node', fmtNum(r.sent), r.size + '-byte UDP packets · run ' + r.epoch, 'var(--blue-d)'],
+    ['Received', fmtNum(r.rx), 'at the gateway', 'var(--green)'],
+    ['Lost', fmtNum(r.lost), 'node → gateway', r.lost ? 'var(--orange)' : 'var(--ink)'],
+    ['Delivery ratio', r.pdr.toFixed(1) + '%', 'node → gateway (uplink)', r.pdr >= 95 ? 'var(--green)' : 'var(--orange)'],
+    ['Round-trip delivery', r.rt_pdr.toFixed(1) + '%', 'packet + echo both arrived', r.rt_pdr >= 95 ? 'var(--green)' : 'var(--orange)'],
+    ['Round-trip time', r.echo ? r.rtt_avg.toFixed(1) + ' ms' : '--', r.echo ? 'min ' + r.rtt_min + ' · max ' + r.rtt_max + ' · last ' + r.rtt_last + ' ms' : 'no echoes yet', 'var(--purple-d)'],
+    ['Jitter', r.jitter.toFixed(1) + ' ms', 'variation of packet delay (RFC 3550)', 'var(--ink)'],
+    ['Throughput', r.thr_kbps.toFixed(1) + ' kbit/s', 'test traffic received, last 5 s · ' + fmtDur(r.dur) + ' running', 'var(--blue-d)']]
+    : [['Sent by node', '--', ip ? 'no test packets yet — flash the relay-test firmware' : 'node has no IP', 'var(--muted)'], ['Received', '--', '', 'var(--muted)'],
+       ['Lost', '--', '', 'var(--muted)'], ['Delivery ratio', '--', '', 'var(--muted)'], ['Round-trip delivery', '--', '', 'var(--muted)'],
+       ['Round-trip time', '--', '', 'var(--muted)'], ['Jitter', '--', '', 'var(--muted)'], ['Throughput', '--', '', 'var(--muted)']];
+  $('rtKpis').innerHTML = k.map(rtTile).join('');
+  if (Date.now() - rtNoteAt > 3000) $('rtNote').textContent = !r ? 'Numbered UDP packets, echoed back by the gateway'
+    : r.running ? 'Running · ' + (1000 / (cfg ? cfg.interval : 200)).toFixed(0) + ' packets/s · last packet ' + fmtDur(d.now - r.last_ts) + ' ago'
+    : 'Stopped · press Start to send test traffic';
+}
+async function rtSend(q, msg) {
+  if (rtBusy) return;
+  rtBusy = true; rtNoteAt = Date.now(); $('rtNote').textContent = msg;
+  try {
+    const r = await api('/cgi-bin/rtest?' + q);
+    rtNoteAt = Date.now(); $('rtNote').textContent = r.ok ? 'Saved · the node picks up the change with its next echo' : 'Could not save';
+  } catch (e) { $('rtNote').textContent = 'Could not reach the gateway'; }
+  rtBusy = false;
+}
+$('rtApply').addEventListener('click', () => rtSend('cmd=set&interval=' + $('rtRate').value + '&size=' + $('rtSize').value +
+  '&label=' + encodeURIComponent($('rtLabel').value.trim()), 'Applying settings…'));
+$('rtRun').addEventListener('click', () => rtSend('cmd=set&run=' + (rtCfg && rtCfg.run ? 0 : 1), rtCfg && rtCfg.run ? 'Stopping…' : 'Starting…'));
+$('rtReset').addEventListener('click', () => rtSend('cmd=reset', 'Starting a new run…'));
+
+/* ---------- campus map ---------- */
+let MAP = null, mapLayers = null, mapMarkers = {}, mapLinks = null, mapCfg = null, mapPlacing = null, mapEditing = false,
+    mapCoordFor = null, mapTileErrors = 0, mapFitted = false, mapLast = null;
+const MTYPE = { gateway: ['G', 'Gateway'], relay: ['R', 'Relay'], node: ['N', 'Node'] };
+const CAMPUS_CENTER = [23.8150, 86.4415], CAMPUS_ZOOM = 16;
+const CAMPUS_BOUNDS = [[23.8020, 86.4280], [23.8280, 86.4555]];
+const inCampus = (lat, lon) => lat >= CAMPUS_BOUNDS[0][0] && lat <= CAMPUS_BOUNDS[1][0] && lon >= CAMPUS_BOUNDS[0][1] && lon <= CAMPUS_BOUNDS[1][1];
+const fmtDist = m => m == null ? '--' : m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(2) + ' km';
+
+function mapInit() {
+  if (MAP || typeof L === 'undefined') return;
+  MAP = L.map('mapBox', { zoomControl: true, minZoom: 15, maxZoom: 19, maxBounds: CAMPUS_BOUNDS, maxBoundsViscosity: 1.0 })
+    .setView(CAMPUS_CENTER, CAMPUS_ZOOM);
+  const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
+  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19,
+    attribution: 'Imagery &copy; Esri' });
+  osm.addTo(MAP);
+  osm.on('tileerror', () => { if (++mapTileErrors === 4) mapNote('Map pictures need internet on this laptop (e.g. a phone hotspot). Devices, links and distances are still shown.'); });
+  L.control.layers({ 'Street map': osm, 'Satellite': sat }, null, { position: 'topright' }).addTo(MAP);
+  L.control.scale({ metric: true, imperial: false }).addTo(MAP);
+  mapLinks = L.layerGroup().addTo(MAP);
+  MAP.on('click', e => { if (mapPlacing) mapSave(mapPlacing, e.latlng.lat, e.latlng.lng); });
+}
+function mapNote(t) { $('mNote').textContent = t; }
+
+// every device the gateway knows about, live status included
+function mapDevices(st) {
+  const app = st.app || {}, rtn = (app.rtest || {}).nodes || {};
+  const lastApp = ip => Math.max(0, ...[(app.udp || {})[ip], (app.cam || {})[ip], rtn[ip]].filter(Boolean).map(x => x.last_ts || 0));
+  const placed = {}; (mapCfg ? mapCfg.devices : []).forEach(d => { placed[d.id] = d; });
+  const list = [{ id: 'gateway', type: 'gateway', name: 'Gateway (EKH19)', on: true, info: 'Dashboard and receivers · ' + (st.lan || '') }];
+  const mesh = (st.mesh || []).slice().sort((a, b) => a.mac < b.mac ? -1 : 1);
+  mesh.forEach((m, i) => {
+    const ok = m.plink === 'ESTAB' && online(m);
+    list.push({ id: 'relay-' + (i + 1), type: 'relay', name: 'Relay ' + (i + 1) + (mesh.length === 1 ? ' (EKH01)' : ''), on: ok,
+      sig: m.signal, info: (ok ? 'Mesh link up' : 'Mesh link ' + (m.plink || 'down')) + ' · ' + m.mac });
+  });
+  const direct = new Set((st.stations || []).map(s => s.mac.toLowerCase()));
+  (st.stations || []).forEach(s => {
+    const l = (st.leases || []).find(x => x.mac.toLowerCase() === s.mac.toLowerCase());
+    list.push({ id: s.mac.toLowerCase(), type: 'node', name: nodeName(s.mac, l && l.ip, st.sensors || [], st.leases || []), on: online(s),
+      via: 'direct', sig: s.signal, ip: l && l.ip, mac: s.mac, info: 'Direct to gateway' });
+  });
+  (st.leases || []).forEach(l => {
+    const mac = l.mac.toLowerCase();
+    if (direct.has(mac)) return;
+    const age = st.now - lastApp(l.ip), r = rtn[l.ip];
+    if (age > 30 && !placed[mac]) return;
+    list.push({ id: mac, type: 'node', name: nodeName(l.mac, l.ip, st.sensors || [], st.leases || []), on: age <= 30,
+      via: mesh.length ? 'relay' : 'direct', sig: r && r.rssi, ip: l.ip, mac: l.mac,
+      info: age <= 30 ? (mesh.length ? 'Via relay · data ' + fmtDur(age) + ' ago' : 'Data ' + fmtDur(age) + ' ago') : 'No data for ' + fmtDur(age) });
+  });
+  // devices placed on the map that are not reporting right now (or added by hand)
+  Object.values(placed).forEach(p => {
+    const d = list.find(x => x.id === p.id);
+    if (d) { d.lat = p.lat; d.lon = p.lon; if (p.name && p.name !== p.id) d.name = p.name; }
+    else list.push({ id: p.id, type: p.type, name: p.name, on: false, lat: p.lat, lon: p.lon,
+                     info: p.type === 'relay' ? 'Not linked to the gateway right now' : 'Not reporting right now' });
+  });
+  return list;
+}
+
+function mapIcon(d) {
+  return L.divIcon({ className: '', iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -18],
+    html: `<div class="mk mk-${d.type} ${d.on ? 'on' : 'off'}"><span>${MTYPE[d.type][0]}</span><div class="mk-l">${esc(d.name)}</div></div>` });
+}
+function mapPopup(d, gw) {
+  const dist = gw && d.lat != null && d.id !== 'gateway' ? fmtDist(MAP.distance([gw.lat, gw.lon], [d.lat, d.lon])) : null;
+  return `<b>${esc(d.name)}</b><br>${MTYPE[d.type][1]} · ${d.on ? '<span style="color:#1E8E5A;font-weight:700">online</span>' : '<span style="color:#9B2C2C;font-weight:700">offline</span>'}<br>` +
+    `${esc(d.info || '')}` + (d.ip ? `<br>IP ${esc(d.ip)}` : '') + (d.sig != null ? `<br>Signal ${d.sig} dBm` : '') +
+    (dist ? `<br>${dist} from the gateway` : '') + `<br><span style="color:#777">${d.lat.toFixed(5)}, ${d.lon.toFixed(5)}</span>` +
+    (d.type === 'node' && d.mac ? `<br><a href="#/node/${encodeURIComponent(d.mac)}">Open node page</a>` : '');
+}
+
+function mapDraw(devs) {
+  if (!MAP) return;
+  const seen = new Set(), gw = devs.find(d => d.id === 'gateway' && d.lat != null);
+  devs.filter(d => d.lat != null).forEach(d => {
+    seen.add(d.id);
+    let mk = mapMarkers[d.id];
+    if (!mk) {
+      mk = L.marker([d.lat, d.lon], { icon: mapIcon(d), draggable: mapEditing }).addTo(MAP);
+      mk.on('dragend', e => { const p = e.target.getLatLng(); mapSave(mk._dev, p.lat, p.lng); });
+      mapMarkers[d.id] = mk;
+    } else if (!mk.dragging || !mk.dragging._draggable || !mk.dragging._draggable._moving) {
+      mk.setLatLng([d.lat, d.lon]); mk.setIcon(mapIcon(d));
+      if (mapEditing) mk.dragging.enable(); else mk.dragging.disable();
+    }
+    mk._dev = d;
+    mk.bindPopup(mapPopup(d, gw));
+  });
+  Object.keys(mapMarkers).forEach(id => { if (!seen.has(id)) { MAP.removeLayer(mapMarkers[id]); delete mapMarkers[id]; } });
+
+  // links: gateway - relay (mesh), relay - node or gateway - node
+  mapLinks.clearLayers();
+  const at = d => [d.lat, d.lon], links = [];
+  const relays = devs.filter(d => d.type === 'relay' && d.lat != null);
+  const link = (a, b, on, sig, color) => {
+    const dist = MAP.distance(at(a), at(b));
+    L.polyline([at(a), at(b)], { color: on ? color : '#9A96A8', weight: on ? 4 : 2, opacity: .85, dashArray: on ? null : '6 8' })
+      .bindTooltip((sig != null ? sig + ' dBm · ' : '') + fmtDist(dist), { permanent: true, direction: 'center', className: 'lk-tip' })
+      .addTo(mapLinks);
+    links.push(`${a.name} ↔ ${b.name}: ${fmtDist(dist)}${sig != null ? ' (' + sig + ' dBm)' : ''}`);
+  };
+  if (gw) relays.forEach(r => link(gw, r, r.on, r.sig, '#1F6FB2'));
+  devs.filter(d => d.type === 'node' && d.lat != null).forEach(n => {
+    if (n.via === 'relay' && relays.length) {
+      const r = relays.find(x => x.on) || relays[0];
+      link(r, n, n.on, n.sig, '#1E8E5A');
+    } else if (gw) link(gw, n, n.on, n.sig, '#1E8E5A');
+  });
+  $('mLinks').textContent = links.length ? links.join('  ·  ') : '';
+}
+
+function mapTable(devs) {
+  const gw = devs.find(d => d.id === 'gateway' && d.lat != null);
+  $('mRows').innerHTML = devs.map(d => {
+    const placed = d.lat != null;
+    const dist = gw && placed && d.id !== 'gateway' ? fmtDist(MAP ? MAP.distance([gw.lat, gw.lon], [d.lat, d.lon]) : null) : '--';
+    return `<tr><td><span class="pill ${d.on ? 'on' : 'off'}"><span class="dot"></span>${d.on ? 'Online' : 'Offline'}</span></td>
+      <td style="font-weight:700">${esc(d.name)}<div class="muted" style="font-size:12px;font-weight:400">${esc(d.info || '')}</div></td>
+      <td>${MTYPE[d.type][1]}</td>
+      <td style="font-family:ui-monospace,monospace;font-size:13px">${!placed ? '<span class="muted">not placed</span>'
+        : inCampus(d.lat, d.lon) ? d.lat.toFixed(5) + ', ' + d.lon.toFixed(5)
+        : '<span style="color:var(--orange);font-family:inherit;font-weight:700">outside campus — click Move</span>'}</td>
+      <td>${dist}</td>
+      <td style="text-align:right;white-space:nowrap">
+        <button class="btn ${placed ? '' : 'primary'}" type="button" data-act="place" data-id="${esc(d.id)}">${placed ? 'Move' : 'Place on map'}</button>
+        <button class="btn" type="button" data-act="coord" data-id="${esc(d.id)}">Coordinates</button>
+        ${placed ? `<button class="btn" type="button" data-act="del" data-id="${esc(d.id)}">Remove</button>` : ''}</td></tr>`;
+  }).join('');
+}
+
+async function refreshMap() {
+  mapInit();
+  if (!mapCfg) {
+    mapCfg = await api('/cgi-bin/map?cmd=get');
+    const v = mapCfg.view;
+    if (MAP && v && v.zoom >= 15 && inCampus(v.lat, v.lon)) MAP.setView([v.lat, v.lon], v.zoom);
+    else if (MAP) MAP.setView(CAMPUS_CENTER, CAMPUS_ZOOM);
+  }
+  const st = await api('/cgi-bin/status'); setGw(true);
+  mapLast = mapDevices(st);
+  if (typeof L === 'undefined') mapNote('The map library is missing on the gateway — run the map install script again.');
+  mapDraw(mapLast); mapTable(mapLast);
+  const pts = mapLast.filter(d => d.lat != null).map(d => [d.lat, d.lon]);
+  const v = mapCfg.view || {}, defaultView = !(v.zoom >= 15 && inCampus(v.lat, v.lon)) || (v.lat === 23.815 && v.lon === 86.4415);
+  const inside = mapLast.filter(d => d.lat != null && inCampus(d.lat, d.lon)).map(d => [d.lat, d.lon]);
+  if (MAP && !mapFitted && defaultView && inside.length >= 2) { MAP.fitBounds(inside, { padding: [70, 70], maxZoom: 18 }); }
+  mapFitted = true;
+}
+
+async function mapSave(d, lat, lon) {
+  if (!inCampus(lat, lon)) { mapNote('That position is outside the IIT (ISM) campus map. Click a spot on campus.'); return; }
+  mapPlacing = null; $('mapBox').classList.remove('placing');
+  const q = `cmd=set&id=${encodeURIComponent(d.id)}&type=${d.type}&name=${encodeURIComponent(d.name)}&lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`;
+  const r = await api('/cgi-bin/map?' + q);
+  if (r.ok) { mapCfg = r; mapNote('Saved: ' + d.name + ' at ' + lat.toFixed(5) + ', ' + lon.toFixed(5)); }
+  else mapNote('Could not save: ' + (r.error || 'unknown error'));
+  refreshMap().catch(() => {});
+}
+
+$('mRows').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || !mapLast) return;
+  const d = mapLast.find(x => x.id === b.dataset.id); if (!d) return;
+  if (b.dataset.act === 'place') {
+    mapPlacing = d; $('mapBox').classList.add('placing');
+    mapNote('Now click on the map where "' + d.name + '" is.'); $('mapBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else if (b.dataset.act === 'coord') {
+    mapCoordFor = d; $('mCoordName').textContent = d.name; $('mCoord').value = d.lat != null ? d.lat.toFixed(6) + ', ' + d.lon.toFixed(6) : '';
+    $('mCoordBar').hidden = false; $('mCoord').focus();
+  } else if (b.dataset.act === 'del') {
+    const r = await api('/cgi-bin/map?cmd=del&id=' + encodeURIComponent(d.id)); if (r.ok) mapCfg = r;
+    mapNote(d.name + ' removed from the map.'); refreshMap().catch(() => {});
+  }
+});
+$('mCoordSave').addEventListener('click', () => {
+  const m = $('mCoord').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
+  if (!m || !mapCoordFor) { mapNote('Type the position as: latitude, longitude  (for example 23.8080, 86.4385)'); return; }
+  const lat = +m[1], lon = +m[2];
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) { mapNote('That position is not valid.'); return; }
+  $('mCoordBar').hidden = true; mapSave(mapCoordFor, lat, lon); if (MAP) MAP.panTo([lat, lon]);
+});
+$('mCoordCancel').addEventListener('click', () => { $('mCoordBar').hidden = true; mapCoordFor = null; });
+$('mEdit').addEventListener('click', () => {
+  mapEditing = !mapEditing;
+  $('mEdit').textContent = mapEditing ? 'Done moving' : 'Move devices';
+  $('mEdit').className = mapEditing ? 'btn primary' : 'btn';
+  Object.values(mapMarkers).forEach(m => mapEditing ? m.dragging.enable() : m.dragging.disable());
+  mapNote(mapEditing ? 'Drag a device to its new spot; it is saved when you let go.' : 'Positions saved on the gateway.');
+});
+$('mCampus').addEventListener('click', () => { if (MAP) MAP.setView(CAMPUS_CENTER, CAMPUS_ZOOM); });
+$('mSaveView').addEventListener('click', async () => {
+  if (!MAP) return; const c = MAP.getCenter();
+  const r = await api(`/cgi-bin/map?cmd=view&lat=${c.lat.toFixed(6)}&lon=${c.lng.toFixed(6)}&zoom=${MAP.getZoom()}`);
+  if (r.ok) mapNote('The map will open at this view from now on.');
+});
+$('mNewAdd').addEventListener('click', () => {
+  const name = $('mNewName').value.trim(), type = $('mNewType').value;
+  if (!name) { mapNote('Type a name for the new device first.'); $('mNewName').focus(); return; }
+  const id = (type + '-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-')).slice(0, 40);
+  mapPlacing = { id, type, name }; $('mapBox').classList.add('placing'); $('mNewName').value = '';
+  mapNote('Now click on the map where "' + name + '" is.'); $('mapBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+/* ---------- routing ---------- */
+function setGw(ok) { $('gwPill').className = 'pill ' + (ok ? 'on' : 'off'); $('gwText').textContent = ok ? 'Gateway online' : 'Gateway unreachable'; }
+function poll(fn, ms) {
+  clearInterval(timer);
+  const run = () => fn().catch(e => { if (e.message !== 'auth') setGw(false); });
+  run(); timer = setInterval(run, ms);
+}
+function route() {
+  const hsh = location.hash;
+  const m = hsh.match(/s=([0-9a-f]{32})/);
+  if (m) {
+    setSid(m[1]);
+    let rest = hsh.replace(/[?&#]?s=[0-9a-f]{32}/, '');
+    if (!rest || rest === '#') rest = '#/'; else if (rest[0] !== '#') rest = '#' + rest;
+    history.replaceState(null, '', location.pathname + rest);
+    return route();
+  }
+  if (!SID) SID = load('winds_sid') || '';
+  if (!SID || hsh.startsWith('#/login')) {
+    clearInterval(timer); $('app').hidden = true; $('login').hidden = false;
+    if (SID) { location.hash = '#/'; return route(); }
+    setTimeout(() => $('pass').focus(), 50); return;
+  }
+  $('login').hidden = true; $('app').hidden = false; $('loginErr').hidden = true;
+  $('mapv').hidden = true; $('navMap').classList.remove('cur');
+  if (location.hash.startsWith('#/map')) {
+    $('dash').hidden = true; $('node').hidden = true; $('mapv').hidden = false;
+    $('navDash').classList.remove('cur'); $('navNodes').classList.remove('cur'); $('navMap').classList.add('cur');
+    mapInit(); setTimeout(() => { if (MAP) MAP.invalidateSize(); }, 60);
+    poll(refreshMap, 5000);
+    return;
+  }
+  const nm = location.hash.match(/^#\/node\/(.+)$/);
+  if (nm) {
+    curMac = decodeURIComponent(nm[1]); rtCfgShown = false;
+    $('dash').hidden = true; $('node').hidden = false;
+    $('navDash').classList.remove('cur'); $('navNodes').classList.add('cur');
+    window.scrollTo(0, 0); poll(refreshNode, 3000);
+  } else {
+    $('node').hidden = true; $('dash').hidden = false;
+    $('navDash').classList.add('cur'); $('navNodes').classList.remove('cur');
+    poll(refreshDash, 3000);
+  }
+}
+
+$('loginForm').addEventListener('submit', doLogin);
+$('logoutBtn').addEventListener('click', logout);
+$('navNodes').addEventListener('click', e => { if (!$('dash').hidden) { e.preventDefault(); $('nodesCard').scrollIntoView({ behavior: 'smooth' }); } });
+$('nodeRows').addEventListener('click', e => { const tr = e.target.closest('tr.node'); if (tr && !e.target.closest('a')) location.hash = '#/node/' + encodeURIComponent(tr.dataset.mac); });
+$('ranges').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  range = +b.dataset.r; [...$('ranges').children].forEach(x => x.classList.toggle('active', x === b)); refreshDash().catch(() => {}); });
+setInterval(() => { if (SID) ubus(SID, 'session', 'access', {}).catch(() => {}); }, 60000);  // keep the login alive
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

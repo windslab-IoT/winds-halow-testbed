@@ -1,0 +1,10 @@
+#!/bin/sh
+# Send a bell command to a node. Needs ?s=<session>&ip=<node ip>&cmd=<on|off|status>
+. "${HALOW_LIB:-/usr/lib/halow}/common.sh"
+require_auth
+json_headers
+IP=$(get_param ip)
+CMD=$(get_param cmd)
+echo "$IP" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' || { echo '{"error":"bad ip"}'; exit 0; }
+case "$CMD" in on | off | status) ;; *) echo '{"error":"bad cmd"}'; exit 0 ;; esac
+lua "${HALOW_LIB:-/usr/lib/halow}/bell-cmd.lua" "$IP" "$CMD"

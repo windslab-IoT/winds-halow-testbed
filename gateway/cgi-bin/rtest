@@ -1,0 +1,53 @@
+#!/bin/sh
+# Relay-test control for the dashboard. Needs ?s=<session>&cmd=...
+#   cmd=get                                   current settings + live numbers
+#   cmd=set&interval=<ms>&size=<bytes>&run=<0|1>&label=<text>
+#   cmd=reset                                 start a new test run (counters from zero)
+#   cmd=csv&ip=<node ip>                      download the 5-second log (CSV)
+#   cmd=clearcsv&ip=<node ip>                 delete that log
+. "${HALOW_LIB:-/usr/lib/halow}/common.sh"
+require_auth
+CFG="$DATA/rtest-config"
+[ -f "$CFG" ] || echo "200 200 1 1 -" > "$CFG"
+read IVL SIZE RUN EPOCH LABEL < "$CFG"
+CMD=$(get_param cmd)
+IP=$(get_param ip)
+echo "$IP" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' || IP=""
+
+num() { echo "$1" | tr -cd '0-9'; }
+save() { echo "$IVL $SIZE $RUN $EPOCH ${LABEL:--}" > "$CFG.tmp" && mv "$CFG.tmp" "$CFG"; }
+
+case "$CMD" in
+set)
+	v=$(num "$(get_param interval)"); [ -n "$v" ] && [ "$v" -ge 20 ] && [ "$v" -le 10000 ] && IVL=$v
+	v=$(num "$(get_param size)");     [ -n "$v" ] && [ "$v" -ge 32 ] && [ "$v" -le 1400 ] && SIZE=$v
+	v=$(num "$(get_param run)");      [ "$v" = 0 ] || [ "$v" = 1 ] && RUN=$v
+	if echo "&$QUERY_STRING" | grep -q "&label="; then
+		LABEL=$(get_param label | sed 's/+/ /g; s/%20/ /g; s/%2[Cc]/ /g' | sed 's/%[0-9A-Fa-f][0-9A-Fa-f]//g' | tr -cd 'A-Za-z0-9 ._-' | cut -c1-40)
+		LABEL=$(echo "$LABEL" | tr ' ' '_')
+	fi
+	save ;;
+reset)
+	EPOCH=$(( EPOCH % 250 + 1 )); RUN=1; save
+	# also start the camera and sensor counters from zero
+	( /etc/init.d/halow-cam restart; /etc/init.d/halow-udp restart ) >/dev/null 2>&1 ;;
+csv)
+	F="$DATA/rtest-$IP.csv"
+	if [ -n "$IP" ] && [ -f "$F" ]; then
+		echo "Content-Type: text/csv"
+		echo "Content-Disposition: attachment; filename=\"relay-test-$IP-$(date +%Y%m%d-%H%M).csv\""
+		echo ""
+		cat "$F"
+	else
+		echo "Status: 404 Not Found"; echo "Content-Type: text/plain"; echo ""; echo "no log yet"
+	fi
+	exit 0 ;;
+clearcsv)
+	[ -n "$IP" ] && rm -f "$DATA/rtest-$IP.csv" ;;
+esac
+
+json_headers
+STATS=$(cat "$DATA/rtest-stats.json" 2>/dev/null)
+[ -z "$STATS" ] && STATS='{"nodes":{}}'
+L=$(echo "$LABEL" | sed 's/^-$//; s/_/ /g')
+printf '{"ok":true,"cfg":{"interval":%s,"size":%s,"run":%s,"epoch":%s,"label":"%s"},"live":%s}\n' "$IVL" "$SIZE" "$RUN" "$EPOCH" "$L" "$STATS"

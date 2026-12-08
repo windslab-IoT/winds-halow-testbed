@@ -1,0 +1,50 @@
+#!/bin/sh
+# Details for one HaLow node. Needs ?s=<session>&mac=<aa:bb:cc:dd:ee:ff>
+# Relay-aware: a node behind a relay has no station entry here, but its application
+# data (sensor, camera, relay test) still arrives and is shown.
+. "${HALOW_LIB:-/usr/lib/halow}/common.sh"
+. "${HALOW_LIB:-/usr/lib/halow}/relay.sh"
+require_auth
+json_headers
+halow_detect
+halow_ap_info
+
+NOW=$(date +%s)
+MAC=$(get_param mac | sed 's/%3[Aa]/:/g' | tr 'A-F' 'a-f')
+echo "$MAC" | grep -Eq '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { echo '{"error":"bad mac"}'; exit 0; }
+
+STATION=$(halow_station_get "$MAC")
+[ -z "$STATION" ] && STATION=null
+MESH=$(halow_mesh_peers)
+
+LEASE=$(awk -v m="$MAC" 'tolower($2) == m { printf "{\"ip\":\"%s\",\"name\":\"%s\"}", $3, $4; exit }' /tmp/dhcp.leases 2>/dev/null)
+[ -z "$LEASE" ] && LEASE=null
+IP=$(awk -v m="$MAC" 'tolower($2) == m { print $3; exit }' /tmp/dhcp.leases 2>/dev/null)
+
+HIST=$(awk '{ printf "%s%s", (n++ ? "," : ""), $0 }' "$DATA/$(echo "$MAC" | tr -d :).log" 2>/dev/null)
+
+SENSOR=""; SID=""
+if [ -n "$IP" ]; then
+	SENSOR=$(awk -v ip="$IP" -v from=$((NOW - 3600)) '$2 == ip && $1 >= from { printf "%s[%s,%s,%s]", (n++ ? "," : ""), $1, $4, ($5 == "-" ? "null" : $5) }' "$DATA/sensor.log" 2>/dev/null)
+	SID=$(awk -v ip="$IP" '$2 == ip { id=$3 } END { if (id != "-") print id }' "$DATA/sensor.log" 2>/dev/null)
+fi
+
+UDP=$(json_file "$DATA/udp-stats.json" "{}")
+CAM=$(json_file "$DATA/cam-stats.json" "{}")
+RT=$(json_file "$DATA/rtest-stats.json" '{"nodes":{}}')
+
+BELL=null
+if [ -n "$IP" ] && [ -f "$DATA/bell-$IP.txt" ]; then
+	BELL=$(awk '{ printf "{\"sent\":%d,\"acked\":%d,\"failed\":%d,\"retries\":%d,\"state\":%d,\"rtt_ms\":%d,\"tries\":%d,\"last_ts\":%d,\"on_ms\":%d}", $1,$2,$3,$4,$5,$6,$7,$8,$9; exit }' "$DATA/bell-$IP.txt")
+fi
+
+LED=null
+if [ -n "$IP" ] && [ -f "$DATA/led-$IP.txt" ]; then
+	LED=$(awk '{ printf "{\"sent\":%d,\"acked\":%d,\"failed\":%d,\"retries\":%d,\"mode\":%d,\"rtt_ms\":%d,\"tries\":%d,\"last_ts\":%d,\"lit\":%d}", $1,$2,$3,$4,$5,$6,$7,$8,$9; exit }' "$DATA/led-$IP.txt")
+fi
+
+cat <<JSON
+{"now":$NOW,"mac":"$MAC","id":"$SID","station":$STATION,"mesh":[$MESH],"lease":$LEASE,"udp":$UDP,"cam":$CAM,"rtest":$RT,"bell":$BELL,"led":$LED,
+"halow":{"ssid":"$SSID","channel":"$CHAN","enc":"$ENC"},
+"history":[$HIST],"sensor":[$SENSOR]}
+JSON

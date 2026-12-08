@@ -1,0 +1,10 @@
+{
+	"admin/winds-dashboard": {
+		"title": "WiNDS Dashboard",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "halow-home"
+		}
+	}
+}

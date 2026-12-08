@@ -1,0 +1,23 @@
+#!/bin/sh
+# Receives a reading from a HaLow sensor node (no login needed, LAN only):
+#   http://192.168.12.1/cgi-bin/sensor?id=ekh05-01&temp=27.4&hum=58.2
+. "${HALOW_LIB:-/usr/lib/halow}/common.sh"
+json_headers
+
+isnum() { echo "$1" | grep -Eq '^-?[0-9]+(\.[0-9]+)?$'; }
+temp=$(get_param temp)
+hum=$(get_param hum)
+id=$(get_param id | tr -cd 'A-Za-z0-9_-' | cut -c1-32)
+[ -z "$id" ] && id="-"
+
+if ! isnum "$temp"; then
+	echo '{"ok":false,"error":"temp missing or not a number"}'
+	exit 0
+fi
+isnum "$hum" || hum="-"
+
+# log line: ts ip id temp hum   (about 3 h kept at one reading every 5 s)
+echo "$(date +%s) ${REMOTE_ADDR:--} $id $temp $hum" >> "$DATA/sensor.log"
+tail -n 2200 "$DATA/sensor.log" > "$DATA/sensor.tmp" && mv "$DATA/sensor.tmp" "$DATA/sensor.log"
+
+echo '{"ok":true}'

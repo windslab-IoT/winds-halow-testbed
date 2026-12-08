@@ -1,0 +1,45 @@
+#!/bin/sh
+# Device positions for the campus map. Needs ?s=<session>.
+#   cmd=get                                         all placed devices + map view
+#   cmd=set&id=<id>&name=<text>&type=gateway|relay|node&lat=<deg>&lon=<deg>
+#   cmd=del&id=<id>                                 remove a device from the map
+#   cmd=view&lat=<deg>&lon=<deg>&zoom=<n>           remember the starting view
+# Stored in /etc/halow/map.conf (flash, survives restarts):
+#   view|<lat>|<lon>|<zoom>
+#   dev|<id>|<type>|<lat>|<lon>|<name>
+. "${HALOW_LIB:-/usr/lib/halow}/common.sh"
+require_auth
+json_headers
+CONF=${HALOW_MAP:-/etc/halow/map.conf}
+mkdir -p "$(dirname "$CONF")"
+[ -f "$CONF" ] || echo "view|23.8150|86.4415|16" > "$CONF"
+
+CMD=$(get_param cmd)
+ID=$(get_param id | sed 's/%3[Aa]/:/g' | tr -cd 'A-Za-z0-9:_.-' | cut -c1-40)
+num() { echo "$1" | grep -Eq '^-?[0-9]{1,3}(\.[0-9]{1,8})?$' && echo "$1"; }
+LAT=$(num "$(get_param lat)")
+LON=$(num "$(get_param lon)")
+
+case "$CMD" in
+set)
+	TYPE=$(get_param type)
+	case "$TYPE" in gateway | relay | node) ;; *) echo '{"ok":false,"error":"bad type"}'; exit 0 ;; esac
+	NAME=$(get_param name | sed 's/+/ /g; s/%20/ /g' | sed 's/%[0-9A-Fa-f][0-9A-Fa-f]//g' | tr -cd 'A-Za-z0-9 ._()-' | cut -c1-40)
+	[ -z "$NAME" ] && NAME=$ID
+	if [ -z "$ID" ] || [ -z "$LAT" ] || [ -z "$LON" ]; then echo '{"ok":false,"error":"need id, lat, lon"}'; exit 0; fi
+	grep -v "^dev|$ID|" "$CONF" > "$CONF.tmp"
+	echo "dev|$ID|$TYPE|$LAT|$LON|$NAME" >> "$CONF.tmp"
+	mv "$CONF.tmp" "$CONF" ;;
+del)
+	[ -n "$ID" ] && grep -v "^dev|$ID|" "$CONF" > "$CONF.tmp" && mv "$CONF.tmp" "$CONF" ;;
+view)
+	Z=$(get_param zoom | tr -cd '0-9' | cut -c1-2)
+	if [ -n "$LAT" ] && [ -n "$LON" ] && [ -n "$Z" ]; then
+		grep -v "^view|" "$CONF" > "$CONF.tmp"; echo "view|$LAT|$LON|$Z" >> "$CONF.tmp"; mv "$CONF.tmp" "$CONF"
+	fi ;;
+esac
+
+awk -F'|' '
+	$1 == "view" { v = sprintf("{\"lat\":%s,\"lon\":%s,\"zoom\":%s}", $2, $3, $4) }
+	$1 == "dev"  { d = d (n++ ? "," : "") sprintf("{\"id\":\"%s\",\"type\":\"%s\",\"lat\":%s,\"lon\":%s,\"name\":\"%s\"}", $2, $3, $4, $5, $6) }
+	END { if (v == "") v = "{\"lat\":23.8150,\"lon\":86.4415,\"zoom\":16}"; printf "{\"ok\":true,\"view\":%s,\"devices\":[%s]}\n", v, d }' "$CONF"

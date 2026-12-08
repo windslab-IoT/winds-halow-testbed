@@ -1,0 +1,40 @@
+#!/bin/sh
+# Dashboard data. Needs ?s=<session>. Optional &range=<seconds> for the trend.
+# Relay-aware: lists direct HaLow stations, mesh peers (relays) and the application data
+# of nodes that reach the gateway through a relay.
+. "${HALOW_LIB:-/usr/lib/halow}/common.sh"
+. "${HALOW_LIB:-/usr/lib/halow}/relay.sh"
+require_auth
+json_headers
+halow_detect
+
+NOW=$(date +%s)
+RANGE=$(get_param range | tr -cd '0-9'); [ -z "$RANGE" ] && RANGE=900
+MODEL=$(cat /tmp/sysinfo/model 2>/dev/null)
+FW=$(. /etc/openwrt_release 2>/dev/null; echo "$DISTRIB_DESCRIPTION")
+LAN=$(uci -q get network.ahwlan.ipaddr); [ -z "$LAN" ] && LAN=$SERVER_ADDR
+
+halow_ap_info
+MESHID=$(uci -q show wireless | sed -n "s/^wireless\.[^.]*\.mesh_id='\(.*\)'$/\1/p" | head -n1)
+
+STATIONS=$(halow_stations)
+MESH=$(halow_mesh_peers)
+LEASES=$(awk '{ printf "%s{\"mac\":\"%s\",\"ip\":\"%s\",\"name\":\"%s\"}", (n++ ? "," : ""), $2, $3, $4 }' /tmp/dhcp.leases 2>/dev/null)
+
+SENSORS=$(awk '{ last[$2]=$0 } END { for (ip in last) { split(last[ip], f, " ");
+	printf "%s{\"ts\":%s,\"ip\":\"%s\",\"id\":\"%s\",\"temp\":%s,\"hum\":%s}", (n++ ? "," : ""), f[1], f[2], f[3], f[4], (f[5] == "-" ? "null" : f[5]) } }' "$DATA/sensor.log" 2>/dev/null)
+LASTIP=$(tail -n1 "$DATA/sensor.log" 2>/dev/null | cut -d' ' -f2)
+TREND=$(awk -v ip="$LASTIP" -v from=$((NOW - RANGE)) '$2 == ip && $1 >= from { printf "%s[%s,%s]", (n++ ? "," : ""), $1, $4 }' "$DATA/sensor.log" 2>/dev/null)
+
+UDP=$(json_file "$DATA/udp-stats.json" "{}")
+CAM=$(json_file "$DATA/cam-stats.json" "{}")
+RT=$(json_file "$DATA/rtest-stats.json" '{"nodes":{}}')
+
+cat <<JSON
+{"now":$NOW,"hostname":"$(cat /proc/sys/kernel/hostname)","model":"$MODEL","fw":"$FW","lan":"$LAN",
+"uptime":$(cut -d. -f1 /proc/uptime),
+"halow":{"ssid":"$SSID","channel":"$CHAN","enc":"$ENC","iface":"$IFNAME","mesh_id":"$MESHID"},
+"stations":[$STATIONS],"mesh":[$MESH],"leases":[$LEASES],"sensors":[$SENSORS],
+"app":{"udp":$UDP,"cam":$CAM,"rtest":$RT},
+"trend":{"ip":"$LASTIP","points":[$TREND]}}
+JSON
