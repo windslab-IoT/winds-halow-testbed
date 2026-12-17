@@ -4,6 +4,8 @@ Wireless Networks and Distributed Systems Lab (WiNDS), IIT (ISM) Dhanbad.
 
 A small Wi-Fi HaLow testbed with a web dashboard that runs on the gateway. It shows sensor data, camera images, relay-test statistics, a remote LED control and a campus map of all devices.
 
+**Live demo:** https://windslab-iot.github.io/winds-halow-testbed/
+
 ![Login page](docs/login.png)
 
 ## Network
