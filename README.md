@@ -44,6 +44,7 @@ firmware/    C files + patch scripts for the EKH05 board project (MM-IoT-SDK)
 extras/bell/ remote bell actuator (not installed yet; shares pin PE10 with the LED)
 scripts/     laptop helpers: halow_start.sh (after power-on), halow_save.sh (save results)
 docs/        screenshots
+lorawan/     LoRaWAN testbed (IN865): node programs, LR1262 IN865 firmware, live web page
 ```
 
 ## Install on the gateway
@@ -80,6 +81,13 @@ Each script checks whether its part is already there, so running it again is saf
 The campus map needs no firmware; it runs only on the gateway.
 
 Wi-Fi settings (SSID / password / IP) live in the project's own `configs.c`. **They are not stored in this repository.**
+
+## LoRaWAN testbed (IN865)
+
+The lab also has a small LoRaWAN setup: two end nodes (Elecrow RA-08H and LR1262 boards) send data
+through a Dragino LPS8N gateway to The Things Network on the India band (865–867 MHz). The LR1262 board
+runs our own rebuilt IN865 firmware, and a live web page shows each node join and send in real time.
+Everything is in [`lorawan/`](lorawan/README.md).
 
 ## Every time the testbed is powered on
 

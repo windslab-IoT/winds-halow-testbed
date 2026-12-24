@@ -1,0 +1,599 @@
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/Core/Inc/main.h LR1262_IN865/Core/Inc/main.h
+--- LoRaWAN_AT_Slave/Core/Inc/main.h	2026-12-22 18:59:22.971845969 +0530
++++ LR1262_IN865/Core/Inc/main.h	2026-12-23 09:22:21.358048672 +0530
+@@ -60,9 +60,9 @@
+ #define RTC_N_PREDIV_S 10
+ #define RTC_PREDIV_S ((1<<RTC_N_PREDIV_S)-1)
+ #define RTC_PREDIV_A ((1<<(15-RTC_N_PREDIV_S))-1)
+-#define LED1_Pin GPIO_PIN_15
++#define LED1_Pin GPIO_PIN_3
+ #define LED1_GPIO_Port GPIOB
+-#define LED2_Pin GPIO_PIN_9
++#define LED2_Pin GPIO_PIN_4
+ #define LED2_GPIO_Port GPIOB
+ #define BUT1_Pin GPIO_PIN_0
+ #define BUT1_GPIO_Port GPIOA
+@@ -74,7 +74,7 @@
+ #define BUT3_GPIO_Port GPIOC
+ #define BUT2_Pin GPIO_PIN_1
+ #define BUT2_GPIO_Port GPIOA
+-#define LED3_Pin GPIO_PIN_11
++#define LED3_Pin GPIO_PIN_5
+ #define LED3_GPIO_Port GPIOB
+ #define USARTx_RX_Pin GPIO_PIN_3
+ #define USARTx_RX_GPIO_Port GPIOA
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/Core/Inc/platform.h LR1262_IN865/Core/Inc/platform.h
+--- LoRaWAN_AT_Slave/Core/Inc/platform.h	2026-12-22 18:59:22.971845969 +0530
++++ LR1262_IN865/Core/Inc/platform.h	2026-12-23 09:22:21.355687478 +0530
+@@ -28,7 +28,7 @@
+ 
+ /* Exported constants --------------------------------------------------------*/
+ 
+-#define USE_BSP_DRIVER
++/* #define USE_BSP_DRIVER  (Elecrow LR1262: own radio_board_if.c) */
+ /* USER CODE BEGIN EC */
+ 
+ /* USER CODE END EC */
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/Core/Inc/sys_conf.h LR1262_IN865/Core/Inc/sys_conf.h
+--- LoRaWAN_AT_Slave/Core/Inc/sys_conf.h	2026-12-22 18:59:22.971845969 +0530
++++ LR1262_IN865/Core/Inc/sys_conf.h	2026-12-23 13:39:02.120995433 +0530
+@@ -69,13 +69,13 @@
+   * @brief Enable/Disable MCU Debugger pins (dbg serial wires)
+   * @note  by HW serial wires are ON by default, need to put them OFF to save power
+   */
+-#define DEBUGGER_ENABLED                     0
++#define DEBUGGER_ENABLED                     1
+ 
+ /**
+   * @brief Disable Low Power mode
+   * @note  0: LowPowerMode enabled. MCU enters stop2 mode, 1: LowPowerMode disabled. MCU enters sleep mode only
+   */
+-#define LOW_POWER_DISABLE                    0
++#define LOW_POWER_DISABLE                    1  /* LR1262: stay awake (like Elecrow default) */
+ 
+ /* USER CODE BEGIN EC */
+ 
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/Core/Inc/sys_debug.h LR1262_IN865/Core/Inc/sys_debug.h
+--- LoRaWAN_AT_Slave/Core/Inc/sys_debug.h	2026-12-22 18:59:22.971845969 +0530
++++ LR1262_IN865/Core/Inc/sys_debug.h	2026-12-23 09:22:48.579650084 +0530
+@@ -46,7 +46,7 @@
+ /**
+   * @brief Pin of Probe Line 1
+   */
+-#define PROBE_LINE1_PIN                           GPIO_PIN_12
++#define PROBE_LINE1_PIN                           GPIO_PIN_13 /* PB12 is the LR1262 RF switch */
+ 
+ /**
+   * @brief Port of Probe Line 1
+@@ -67,7 +67,7 @@
+ /**
+   * @brief Pin of Probe Line 2
+   */
+-#define PROBE_LINE2_PIN                           GPIO_PIN_13
++#define PROBE_LINE2_PIN                           GPIO_PIN_14
+ 
+ /**
+   * @brief Port of Probe Line 2
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/Core/Src/gpio.c LR1262_IN865/Core/Src/gpio.c
+--- LoRaWAN_AT_Slave/Core/Src/gpio.c	2026-12-22 18:59:22.972229050 +0530
++++ LR1262_IN865/Core/Src/gpio.c	2026-12-23 09:22:21.359002195 +0530
+@@ -41,44 +41,29 @@
+ */
+ void MX_GPIO_Init(void)
+ {
+-
++  /* Elecrow LR1262 module: same GPIO set-up as the original Elecrow firmware */
+   GPIO_InitTypeDef GPIO_InitStruct = {0};
+ 
+-  /* GPIO Ports Clock Enable */
+   __HAL_RCC_GPIOB_CLK_ENABLE();
+-  __HAL_RCC_GPIOC_CLK_ENABLE();
+   __HAL_RCC_GPIOA_CLK_ENABLE();
++  __HAL_RCC_GPIOC_CLK_ENABLE();
+ 
+-  /*Configure GPIO pin Output Level */
+-  HAL_GPIO_WritePin(GPIOB, LED1_Pin|LED2_Pin|PROB2_Pin|PROB1_Pin
+-                          |LED3_Pin, GPIO_PIN_RESET);
+-
+-  /*Configure GPIO pins : PBPin PBPin PBPin */
++  /* LEDs PB3, PB4, PB5 */
++  HAL_GPIO_WritePin(GPIOB, LED1_Pin|LED2_Pin|LED3_Pin, GPIO_PIN_RESET);
+   GPIO_InitStruct.Pin = LED1_Pin|LED2_Pin|LED3_Pin;
+   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+   GPIO_InitStruct.Pull = GPIO_NOPULL;
+-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+-
+-  /*Configure GPIO pins : PAPin PAPin */
+-  GPIO_InitStruct.Pin = BUT1_Pin|BUT2_Pin;
+-  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+-  GPIO_InitStruct.Pull = GPIO_PULLUP;
+-  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+-
+-  /*Configure GPIO pins : PBPin PBPin */
+-  GPIO_InitStruct.Pin = PROB2_Pin|PROB1_Pin;
+-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
++  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+ 
+-  /*Configure GPIO pin : PtPin */
+-  GPIO_InitStruct.Pin = BUT3_Pin;
++  /* Button PA0 */
++  GPIO_InitStruct.Pin = BUT1_Pin;
+   GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+   GPIO_InitStruct.Pull = GPIO_PULLUP;
+-  HAL_GPIO_Init(BUT3_GPIO_Port, &GPIO_InitStruct);
++  HAL_GPIO_Init(BUT1_GPIO_Port, &GPIO_InitStruct);
+ 
++  HAL_NVIC_SetPriority(EXTI0_IRQn, 0, 0);
++  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+ }
+ 
+ /* USER CODE BEGIN 2 */
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/Core/Src/usart.c LR1262_IN865/Core/Src/usart.c
+--- LoRaWAN_AT_Slave/Core/Src/usart.c	2026-12-22 18:59:22.972229050 +0530
++++ LR1262_IN865/Core/Src/usart.c	2026-12-23 09:23:32.003531974 +0530
+@@ -123,11 +123,15 @@
+       Error_Handler();
+     }
+ 
++    #if defined(DMA_CHANNEL_NPRIV)
++
+     if (HAL_DMA_ConfigChannelAttributes(&hdma_lpuart1_tx, DMA_CHANNEL_NPRIV) != HAL_OK)
+     {
+       Error_Handler();
+     }
+ 
++    #endif
++
+     __HAL_LINKDMA(uartHandle,hdmatx,hdma_lpuart1_tx);
+ 
+     /* LPUART1 interrupt Init */
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/LoRaWAN/App/lora_app.h LR1262_IN865/LoRaWAN/App/lora_app.h
+--- LoRaWAN_AT_Slave/LoRaWAN/App/lora_app.h	2026-12-22 18:59:22.973002529 +0530
++++ LR1262_IN865/LoRaWAN/App/lora_app.h	2026-12-23 09:22:21.356219550 +0530
+@@ -39,7 +39,7 @@
+ /* Exported constants --------------------------------------------------------*/
+ 
+ /* LoraWAN application configuration (Mw is configured by lorawan_conf.h) */
+-#define ACTIVE_REGION                               LORAMAC_REGION_EU868
++#define ACTIVE_REGION                               LORAMAC_REGION_IN865
+ 
+ /*!
+  * LoRaWAN Adaptive Data Rate
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/LoRaWAN/App/lora_at.c LR1262_IN865/LoRaWAN/App/lora_at.c
+--- LoRaWAN_AT_Slave/LoRaWAN/App/lora_at.c	2026-12-22 18:59:22.973002529 +0530
++++ LR1262_IN865/LoRaWAN/App/lora_at.c	2026-12-23 13:50:14.925912987 +0530
+@@ -2374,3 +2374,22 @@
+ /* USER CODE BEGIN PrFD */
+ 
+ /* USER CODE END PrFD */
++
++/* ---- LR1262 radio test options ---- */
++extern uint32_t RBI_GetOptions(void);
++extern void RBI_SetOptions(uint32_t opt);
++ATEerror_t AT_rbi_get(const char *param)
++{
++  uint32_t o = RBI_GetOptions();
++  AT_PRINTF("TCXO=%d DCDC=%d SWAP=%d LPPA=%d PB0=%d\r\n", (int)(o & 1), (int)((o >> 1) & 1),
++            (int)((o >> 2) & 1), (int)((o >> 3) & 1), (int)((o >> 4) & 1));
++  return AT_OK;
++}
++ATEerror_t AT_rbi_set(const char *param)
++{
++  int t = 0, d = 0, w = 0, l = 0, b = 0;
++  if (tiny_sscanf(param, "%d:%d:%d:%d:%d", &t, &d, &w, &l, &b) != 5) { return AT_PARAM_ERROR; }
++  RBI_SetOptions((t & 1) | ((d & 1) << 1) | ((w & 1) << 2) | ((l & 1) << 3) | ((b & 1) << 4));
++  AT_PRINTF("saved, type ATZ to apply\r\n");
++  return AT_OK;
++}
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/LoRaWAN/App/lora_at.h LR1262_IN865/LoRaWAN/App/lora_at.h
+--- LoRaWAN_AT_Slave/LoRaWAN/App/lora_at.h	2026-12-22 18:59:22.973002529 +0530
++++ LR1262_IN865/LoRaWAN/App/lora_at.h	2026-12-23 13:50:14.924897343 +0530
+@@ -78,18 +78,18 @@
+ /* General commands */
+ #define AT_RESET      "Z"
+ #define AT_RFS        "+RFS"
+-#define AT_CS         "+CS"
++#define AT_CS         "+SAVE"
+ #define AT_VL         "+VL"
+ #define AT_LTIME      "+LTIME"
+ 
+ /* Keys, IDs and EUIs management commands */
+-#define AT_JOINEUI    "+APPEUI" /*to match with V1.0.x specification- For V1.1.x "+APPEUI" will be replaced by "+JOINEUI"*/
+-#define AT_NWKKEY     "+NWKKEY"
+-#define AT_APPKEY     "+APPKEY"
+-#define AT_NWKSKEY    "+NWKSKEY"
+-#define AT_APPSKEY    "+APPSKEY"
+-#define AT_DADDR      "+DADDR"
+-#define AT_DEUI       "+DEUI"
++#define AT_JOINEUI    "+AppEui" /*to match with V1.0.x specification- For V1.1.x "+APPEUI" will be replaced by "+JOINEUI"*/
++#define AT_NWKKEY     "+NwkKey"
++#define AT_APPKEY     "+AppKey"
++#define AT_NWKSKEY    "+NwkSKey"
++#define AT_APPSKEY    "+AppSKey"
++#define AT_DADDR      "+DevAddr"
++#define AT_DEUI       "+DevEui"
+ #define AT_NWKID      "+NWKID"
+ 
+ /* LoRaWAN join and send data commands */
+@@ -127,6 +127,7 @@
+ 
+ /* Information command */
+ #define AT_BAT        "+BAT"
++#define AT_RBI        "+RBI"
+ 
+ /* USER CODE BEGIN EM */
+ 
+@@ -638,6 +639,8 @@
+   * @retval AT_OK
+   */
+ ATEerror_t AT_bat_get(const char *param);
++ATEerror_t AT_rbi_get(const char *param);
++ATEerror_t AT_rbi_set(const char *param);
+ 
+ /* USER CODE BEGIN EFP */
+ 
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/LoRaWAN/App/lora_command.c LR1262_IN865/LoRaWAN/App/lora_command.c
+--- LoRaWAN_AT_Slave/LoRaWAN/App/lora_command.c	2026-12-22 18:59:22.973002529 +0530
++++ LR1262_IN865/LoRaWAN/App/lora_command.c	2026-12-23 13:50:14.925531529 +0530
+@@ -558,6 +558,16 @@
+     .set = AT_return_error,
+     .run = AT_return_error,
+   },
++  {
++    .string = AT_RBI,
++    .size_string = sizeof(AT_RBI) - 1,
++#ifndef NO_HELP
++    .help_string = "AT"AT_RBI"=<TCXO>:<DCDC>:<SWAP>:<LPPA>:<PB0><CR>. LR1262 radio test options (0/1 each), then ATZ\r\n",
++#endif /* !NO_HELP */
++    .get = AT_rbi_get,
++    .set = AT_rbi_set,
++    .run = AT_return_error,
++  },
+   /* USER CODE BEGIN ATCommand */
+ 
+   /* USER CODE END ATCommand */
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/LoRaWAN/Target/lorawan_conf.h LR1262_IN865/LoRaWAN/Target/lorawan_conf.h
+--- LoRaWAN_AT_Slave/LoRaWAN/Target/lorawan_conf.h	2026-12-22 18:59:22.973002529 +0530
++++ LR1262_IN865/LoRaWAN/Target/lorawan_conf.h	2026-12-23 09:22:21.356002080 +0530
+@@ -67,7 +67,7 @@
+ /*#define REGION_EU433*/
+ #define REGION_EU868
+ /*#define REGION_KR920*/
+-/*#define REGION_IN865*/
++#define REGION_IN865
+ #define REGION_US915
+ /*#define REGION_RU864*/
+ 
+diff -ruN -x build -x EWARM -x MDK-ARM -x Makefile -x .extSettings LoRaWAN_AT_Slave/LoRaWAN/Target/radio_board_if.c LR1262_IN865/LoRaWAN/Target/radio_board_if.c
+--- LoRaWAN_AT_Slave/LoRaWAN/Target/radio_board_if.c	2026-12-22 18:59:22.973580151 +0530
++++ LR1262_IN865/LoRaWAN/Target/radio_board_if.c	2026-12-23 14:02:57.538276298 +0530
+@@ -1,256 +1,90 @@
+-/* USER CODE BEGIN Header */
+ /**
+-  ******************************************************************************
+-  * @file    radio_board_if.c
+-  * @author  MCD Application Team
+-  * @brief   This file provides an interface layer between MW and Radio Board
+-  ******************************************************************************
+-  * @attention
+-  *
+-  * Copyright (c) 2021 STMicroelectronics.
+-  * All rights reserved.
+-  *
+-  * This software is licensed under terms that can be found in the LICENSE file
+-  * in the root directory of this software component.
+-  * If no LICENSE file comes with this software, it is provided AS-IS.
+-  *
+-  ******************************************************************************
++  * radio_board_if.c - Elecrow LR1262 LoRaWAN node module (STM32WLE5CC)
++  * Values taken from the module's original Elecrow firmware (backup analysis):
++  *   RF switch : PB8 = RX path, PB12 = TX path (HP), PB0 driven low
++  *   TX        : RFO_HP only, max 22 dBm (LP max 15 dBm)
++  *   TCXO      : no (32 MHz crystal, default trim 0x20)
++  *   DC/DC     : yes
+   */
+-/* USER CODE END Header */
+-
+-/* Includes ------------------------------------------------------------------*/
+ #include "radio_board_if.h"
++#include "radio_conf.h"
+ 
+-/* USER CODE BEGIN Includes */
+-
+-/* USER CODE END Includes */
+-
+-/* External variables ---------------------------------------------------------*/
+-/* USER CODE BEGIN EV */
+-
+-/* USER CODE END EV */
+-
+-/* Private typedef -----------------------------------------------------------*/
+-/* USER CODE BEGIN PTD */
+-
+-/* USER CODE END PTD */
+-
+-/* Private define ------------------------------------------------------------*/
+-/* USER CODE BEGIN PD */
+-
+-/* USER CODE END PD */
+-
+-/* Private macro -------------------------------------------------------------*/
+-/* USER CODE BEGIN PM */
+-
+-/* USER CODE END PM */
+-
+-/* Private variables ---------------------------------------------------------*/
+-/* USER CODE BEGIN PV */
++/* Run-time test options (AT+RBI), kept in TAMP->BKP19R (survives ATZ reset)
++ * bit0 TCXO, bit1 DCDC, bit2 swap RF-switch pins, bit3 use LP PA, bit4 PB0 high */
++#define RBI_DEFAULT  0x03u   /* TCXO + DCDC: confirmed working on LR1262 (joined TTN IN865) */
++uint32_t RBI_GetOptions(void)
++{
++  __HAL_RCC_RTCAPB_CLK_ENABLE();
++  uint32_t v = TAMP->BKP19R;
++  if ((v >> 8) != 0xA5u) { v = 0xA500u | RBI_DEFAULT; }
++  return v & 0xFFu;
++}
++void RBI_SetOptions(uint32_t opt)
++{
++  HAL_PWR_EnableBkUpAccess();
++  __HAL_RCC_RTCAPB_CLK_ENABLE();
++  TAMP->BKP19R = 0xA500u | (opt & 0xFFu);
++}
++#define OPT(b) ((RBI_GetOptions() >> (b)) & 1u)
++
++#define RF_SW_PORT   GPIOB
++#define RF_SW_RX     (OPT(2) ? GPIO_PIN_12 : GPIO_PIN_8)
++#define RF_SW_TX     (OPT(2) ? GPIO_PIN_8 : GPIO_PIN_12)
++#define RF_SW_AUX    GPIO_PIN_0
+ 
+-/* USER CODE END PV */
+-
+-/* Private function prototypes -----------------------------------------------*/
+-/* USER CODE BEGIN PFP */
+-
+-/* USER CODE END PFP */
+-
+-/* Exported functions --------------------------------------------------------*/
+ int32_t RBI_Init(void)
+ {
+-  /* USER CODE BEGIN RBI_Init_1 */
+-
+-  /* USER CODE END RBI_Init_1 */
+-#if defined(USE_BSP_DRIVER)
+-  /* Important note: BSP code is board dependent
+-   * STM32WL_Nucleo code can be found
+-   *       either in STM32CubeWL package under Drivers/BSP/STM32WLxx_Nucleo/
+-   *       or at https://github.com/STMicroelectronics/STM32CubeWL/tree/main/Drivers/BSP/STM32WLxx_Nucleo/
+-   * 1/ For User boards, the BSP/STM32WLxx_Nucleo/ directory can be copied and replaced in the project. The copy must then be updated depending:
+-   *       on board RF switch configuration (pin control, number of port etc)
+-   *       on TCXO configuration
+-   *       on DC/DC configuration
+-   *       on maximum output power that the board can deliver*/
+-  return BSP_RADIO_Init();
+-#else
+-  /* 2/ Or implement RBI_Init here */
+-  int32_t retcode = 0;
+-  /* USER CODE BEGIN RBI_Init_2 */
+-#warning user to provide its board code or to call his board driver functions
+-  /* USER CODE END RBI_Init_2 */
+-  return retcode;
+-#endif  /* USE_BSP_DRIVER  */
++  GPIO_InitTypeDef gpio = {0};
++  __HAL_RCC_GPIOB_CLK_ENABLE();
++  gpio.Mode  = GPIO_MODE_OUTPUT_PP;
++  gpio.Pull  = GPIO_NOPULL;
++  gpio.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
++  gpio.Pin   = GPIO_PIN_8 | GPIO_PIN_12;
++  HAL_GPIO_Init(RF_SW_PORT, &gpio);
++  HAL_GPIO_WritePin(RF_SW_PORT, GPIO_PIN_8 | GPIO_PIN_12, GPIO_PIN_RESET);
++  if (!OPT(0))   /* PB0 is VDDTCXO: leave it to the radio in TCXO mode */
++  {
++    gpio.Pin = RF_SW_AUX;
++    HAL_GPIO_Init(RF_SW_PORT, &gpio);
++    HAL_GPIO_WritePin(RF_SW_PORT, RF_SW_AUX, OPT(4) ? GPIO_PIN_SET : GPIO_PIN_RESET);
++  }
++  return 0;
+ }
+ 
+ int32_t RBI_DeInit(void)
+ {
+-  /* USER CODE BEGIN RBI_DeInit_1 */
+-
+-  /* USER CODE END RBI_DeInit_1 */
+-#if defined(USE_BSP_DRIVER)
+-  /* Important note: BSP code is board dependent
+-   * STM32WL_Nucleo code can be found
+-   *       either in STM32CubeWL package under Drivers/BSP/STM32WLxx_Nucleo/
+-   *       or at https://github.com/STMicroelectronics/STM32CubeWL/tree/main/Drivers/BSP/STM32WLxx_Nucleo/
+-   * 1/ For User boards, the BSP/STM32WLxx_Nucleo/ directory can be copied and replaced in the project. The copy must then be updated depending:
+-   *       on board RF switch configuration (pin control, number of port etc)
+-   *       on TCXO configuration
+-   *       on DC/DC configuration
+-   *       on maximum output power that the board can deliver*/
+-  return BSP_RADIO_DeInit();
+-#else
+-  /* 2/ Or implement RBI_DeInit here */
+-  int32_t retcode = 0;
+-  /* USER CODE BEGIN RBI_DeInit_2 */
+-#warning user to provide its board code or to call his board driver functions
+-  /* USER CODE END RBI_DeInit_2 */
+-  return retcode;
+-#endif  /* USE_BSP_DRIVER */
++  HAL_GPIO_WritePin(RF_SW_PORT, RF_SW_TX | RF_SW_RX, GPIO_PIN_RESET);
++  return 0;
+ }
+ 
+ int32_t RBI_ConfigRFSwitch(RBI_Switch_TypeDef Config)
+ {
+-  /* USER CODE BEGIN RBI_ConfigRFSwitch_1 */
+-
+-  /* USER CODE END RBI_ConfigRFSwitch_1 */
+-#if defined(USE_BSP_DRIVER)
+-
+-  /* Important note: BSP code is board dependent
+-   * STM32WL_Nucleo code can be found
+-   *       either in STM32CubeWL package under Drivers/BSP/STM32WLxx_Nucleo/
+-   *       or at https://github.com/STMicroelectronics/STM32CubeWL/tree/main/Drivers/BSP/STM32WLxx_Nucleo/
+-   * 1/ For User boards, the BSP/STM32WLxx_Nucleo/ directory can be copied and replaced in the project. The copy must then be updated depending:
+-   *       on board RF switch configuration (pin control, number of port etc)
+-   *       on TCXO configuration
+-   *       on DC/DC configuration
+-   *       on maximum output power that the board can deliver*/
+-  return BSP_RADIO_ConfigRFSwitch((BSP_RADIO_Switch_TypeDef) Config);
+-#else
+-  /* 2/ Or implement RBI_ConfigRFSwitch here */
+-  int32_t retcode = 0;
+-  /* USER CODE BEGIN RBI_ConfigRFSwitch_2 */
+-#warning user to provide its board code or to call his board driver functions
+-  /* USER CODE END RBI_ConfigRFSwitch_2 */
+-  return retcode;
+-#endif  /* USE_BSP_DRIVER */
+-}
+-
+-int32_t RBI_GetTxConfig(void)
+-{
+-  /* USER CODE BEGIN RBI_GetTxConfig_1 */
+-
+-  /* USER CODE END RBI_GetTxConfig_1 */
+-#if defined(USE_BSP_DRIVER)
+-  /* Important note: BSP code is board dependent
+-   * STM32WL_Nucleo code can be found
+-   *       either in STM32CubeWL package under Drivers/BSP/STM32WLxx_Nucleo/
+-   *       or at https://github.com/STMicroelectronics/STM32CubeWL/tree/main/Drivers/BSP/STM32WLxx_Nucleo/
+-   * 1/ For User boards, the BSP/STM32WLxx_Nucleo/ directory can be copied and replaced in the project. The copy must then be updated depending:
+-   *       on board RF switch configuration (pin control, number of port etc)
+-   *       on TCXO configuration
+-   *       on DC/DC configuration
+-   *       on maximum output power that the board can deliver*/
+-  return BSP_RADIO_GetTxConfig();
+-#else
+-  /* 2/ Or implement RBI_GetTxConfig here */
+-  int32_t retcode = RBI_CONF_RFO;
+-  /* USER CODE BEGIN RBI_GetTxConfig_2 */
+-#warning user to provide its board code or to call his board driver functions
+-  /* USER CODE END RBI_GetTxConfig_2 */
+-  return retcode;
+-#endif  /* USE_BSP_DRIVER */
+-}
+-
+-int32_t RBI_IsTCXO(void)
+-{
+-  /* USER CODE BEGIN RBI_IsTCXO_1 */
+-
+-  /* USER CODE END RBI_IsTCXO_1 */
+-#if defined(USE_BSP_DRIVER)
+-  /* Important note: BSP code is board dependent
+-   * STM32WL_Nucleo code can be found
+-   *       either in STM32CubeWL package under Drivers/BSP/STM32WLxx_Nucleo/
+-   *       or at https://github.com/STMicroelectronics/STM32CubeWL/tree/main/Drivers/BSP/STM32WLxx_Nucleo/
+-   * 1/ For User boards, the BSP/STM32WLxx_Nucleo/ directory can be copied and replaced in the project. The copy must then be updated depending:
+-   *       on board RF switch configuration (pin control, number of port etc)
+-   *       on TCXO configuration
+-   *       on DC/DC configuration
+-   *       on maximum output power that the board can deliver*/
+-  return BSP_RADIO_IsTCXO();
+-#else
+-  /* 2/ Or implement RBI_IsTCXO here */
+-  int32_t retcode = IS_TCXO_SUPPORTED;
+-  /* USER CODE BEGIN RBI_IsTCXO_2 */
+-#warning user to provide its board code or to call his board driver functions
+-  /* USER CODE END RBI_IsTCXO_2 */
+-  return retcode;
+-#endif  /* USE_BSP_DRIVER  */
++  switch (Config)
++  {
++    case RBI_SWITCH_OFF:
++      HAL_GPIO_WritePin(RF_SW_PORT, RF_SW_RX, GPIO_PIN_RESET);
++      HAL_GPIO_WritePin(RF_SW_PORT, RF_SW_TX, GPIO_PIN_RESET);
++      break;
++    case RBI_SWITCH_RX:
++      HAL_GPIO_WritePin(RF_SW_PORT, RF_SW_RX, GPIO_PIN_SET);
++      HAL_GPIO_WritePin(RF_SW_PORT, RF_SW_TX, GPIO_PIN_RESET);
++      break;
++    case RBI_SWITCH_RFO_LP:
++    case RBI_SWITCH_RFO_HP:
++      HAL_GPIO_WritePin(RF_SW_PORT, RF_SW_RX, GPIO_PIN_RESET);
++      HAL_GPIO_WritePin(RF_SW_PORT, RF_SW_TX, GPIO_PIN_SET);
++      break;
++    default:
++      break;
++  }
++  return 0;
+ }
+ 
+-int32_t RBI_IsDCDC(void)
+-{
+-  /* USER CODE BEGIN RBI_IsDCDC_1 */
+-
+-  /* USER CODE END RBI_IsDCDC_1 */
+-#if defined(USE_BSP_DRIVER)
+-  /* Important note: BSP code is board dependent
+-   * STM32WL_Nucleo code can be found
+-   *       either in STM32CubeWL package under Drivers/BSP/STM32WLxx_Nucleo/
+-   *       or at https://github.com/STMicroelectronics/STM32CubeWL/tree/main/Drivers/BSP/STM32WLxx_Nucleo/
+-   * 1/ For User boards, the BSP/STM32WLxx_Nucleo/ directory can be copied and replaced in the project. The copy must then be updated depending:
+-   *       on board RF switch configuration (pin control, number of port etc)
+-   *       on TCXO configuration
+-   *       on DC/DC configuration
+-   *       on maximum output power that the board can deliver*/
+-  return BSP_RADIO_IsDCDC();
+-#else
+-  /* 2/ Or implement RBI_IsDCDC here */
+-  int32_t retcode = IS_DCDC_SUPPORTED;
+-  /* USER CODE BEGIN RBI_IsDCDC_2 */
+-#warning user to provide its board code or to call his board driver functions
+-  /* USER CODE END RBI_IsDCDC_2 */
+-  return retcode;
+-#endif  /* USE_BSP_DRIVER  */
+-}
++int32_t RBI_GetTxConfig(void)            { return OPT(3) ? RBI_CONF_RFO_LP : RBI_CONF_RFO_HP; }
++int32_t RBI_IsTCXO(void)                 { return (int32_t)OPT(0); }
++int32_t RBI_IsDCDC(void)                 { return (int32_t)OPT(1); }
+ 
+ int32_t RBI_GetRFOMaxPowerConfig(RBI_RFOMaxPowerConfig_TypeDef Config)
+ {
+-  /* USER CODE BEGIN RBI_GetRFOMaxPowerConfig_1 */
+-
+-  /* USER CODE END RBI_GetRFOMaxPowerConfig_1 */
+-#if defined(USE_BSP_DRIVER)
+-  /* Important note: BSP code is board dependent
+-   * STM32WL_Nucleo code can be found
+-   *       either in STM32CubeWL package under Drivers/BSP/STM32WLxx_Nucleo/
+-   *       or at https://github.com/STMicroelectronics/STM32CubeWL/tree/main/Drivers/BSP/STM32WLxx_Nucleo/
+-   * 1/ For User boards, the BSP/STM32WLxx_Nucleo/ directory can be copied and replaced in the project. The copy must then be updated depending:
+-   *       on board RF switch configuration (pin control, number of port etc)
+-   *       on TCXO configuration
+-   *       on DC/DC configuration
+-   *       on maximum output power that the board can deliver*/
+-  return BSP_RADIO_GetRFOMaxPowerConfig((BSP_RADIO_RFOMaxPowerConfig_TypeDef) Config);
+-#else
+-  /* 2/ Or implement RBI_RBI_GetRFOMaxPowerConfig here */
+-  int32_t ret = 0;
+-  /* USER CODE BEGIN RBI_GetRFOMaxPowerConfig_2 */
+-#warning user to provide its board code or to call his board driver functions
+-  if (Config == RBI_RFO_LP_MAXPOWER)
+-  {
+-    ret = 15; /*dBm*/
+-  }
+-  else
+-  {
+-    ret = 22; /*dBm*/
+-  }
+-  /* USER CODE END RBI_GetRFOMaxPowerConfig_2 */
+-  return ret;
+-#endif  /* USE_BSP_DRIVER  */
++  return (Config == RBI_RFO_LP_MAXPOWER) ? 15 : 22;
+ }
+-/* USER CODE BEGIN EF */
+-
+-/* USER CODE END EF */
+-
+-/* Private Functions Definition -----------------------------------------------*/
+-/* USER CODE BEGIN PrFD */
+-
+-/* USER CODE END PrFD */

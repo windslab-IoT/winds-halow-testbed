@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiNDS Lab — Live LoRaWAN Network</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+  :root { --bg:#f4f6f9; --card:#fff; --ink:#1d2733; --muted:#6b7785; --line:#e3e8ee;
+          --green:#16a34a; --red:#dc2626; --amber:#d97706; --blue:#1f5fa8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#1d2733; color:#fff; padding:14px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  header h1 { margin:0; font-size:20px; font-weight:600; }
+  header .sub { font-size:13px; opacity:.8; }
+  .pill { display:inline-flex; align-items:center; gap:7px; background:rgba(255,255,255,.12); padding:6px 12px; border-radius:999px; font-size:13px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#9ca3af; display:inline-block; }
+  .dot.on { background:#22c55e; box-shadow:0 0 0 0 rgba(34,197,94,.7); animation:beat 2s infinite; }
+  .dot.off { background:#ef4444; } .dot.wait { background:#f59e0b; }
+  @keyframes beat { 0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)} 70%{box-shadow:0 0 0 8px rgba(34,197,94,0)} 100%{box-shadow:0 0 0 0 rgba(34,197,94,0)} }
+  .err { background:#fdecea; color:var(--red); padding:8px 24px; font-size:14px; display:none; }
+  main { padding:18px 24px 30px; max-width:1360px; margin:0 auto; }
+  .row { display:grid; grid-template-columns: 1.55fr 1fr; gap:16px; margin-bottom:16px; }
+  @media (max-width:1050px){ .row{grid-template-columns:1fr} }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .panel h2 { font-size:15px; margin:0 0 8px; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
+  .panel h2 small { font-weight:400; color:var(--muted); font-size:12px; }
+  #net { width:100%; height:auto; display:block; }
+  .waiting { text-align:center; color:var(--muted); font-size:14px; padding:6px 0 0; }
+
+  .log { height:372px; overflow-y:auto; font-size:13px; }
+  .ev { display:flex; gap:8px; padding:7px 4px; border-bottom:1px solid var(--line); align-items:flex-start; }
+  .ev.new { animation: flash 2.5s ease-out; }
+  @keyframes flash { from { background:#fff7cc; } to { background:transparent; } }
+  .ev .t { color:var(--muted); font-variant-numeric:tabular-nums; min-width:62px; }
+  .badge { font-size:11px; font-weight:700; padding:2px 7px; border-radius:5px; color:#fff; white-space:nowrap; }
+  .b-join{background:var(--green)} .b-up{background:var(--blue)} .b-offline{background:var(--red)} .b-online{background:#0d9488} .b-info{background:#9ca3af}
+  .tag { display:inline-block; padding:1px 7px; border-radius:5px; font-size:12px; color:#fff; margin-right:4px; }
+
+  .nodes { display:grid; grid-template-columns:repeat(auto-fit,minmax(400px,1fr)); gap:16px; margin-bottom:16px; }
+  .node { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; transition: box-shadow .3s; }
+  .node.pulse { animation: glow 1.6s ease-out; }
+  @keyframes glow { 0%{box-shadow:0 0 0 4px rgba(34,197,94,.7)} 100%{box-shadow:0 0 0 0 rgba(34,197,94,0)} }
+  .node .top { color:#fff; padding:11px 16px; display:flex; justify-content:space-between; align-items:center; }
+  .node .name { font-size:17px; font-weight:600; } .node .hw { font-size:12px; opacity:.85; }
+  .st { font-size:13px; font-weight:600; background:#fff; padding:4px 10px; border-radius:999px; display:inline-flex; gap:6px; align-items:center; }
+  .st.online{color:var(--green)} .st.offline{color:var(--red)}
+  .vals { display:grid; grid-template-columns:repeat(3,1fr); }
+  .val { padding:11px 16px; border-top:1px solid var(--line); border-right:1px solid var(--line); }
+  .val:nth-child(3n){border-right:0}
+  .val .k { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .val .v { font-size:21px; font-weight:600; margin-top:3px; font-variant-numeric:tabular-nums; }
+  .val .s { font-size:12px; color:var(--muted); margin-top:2px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:900px){ .grid2{grid-template-columns:1fr} }
+  .chartbox { position:relative; height:230px; }
+  footer { color:var(--muted); font-size:12px; text-align:center; padding:10px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>WiNDS Lab — Live LoRaWAN Network</h1>
+    <div class="sub">IIT (ISM) Dhanbad · India band IN865 · live from The Things Network</div>
+  </div>
+  <div class="pill"><span id="dot" class="dot wait"></span><span id="live">connecting…</span></div>
+</header>
+<div id="err" class="err"></div>
+
+<main>
+  <div class="row">
+    <div class="panel">
+      <h2>How the end nodes connect to the gateway <small>a dot moves on each real packet</small></h2>
+      <svg id="net" viewBox="0 0 900 400"></svg>
+      <div id="waiting" class="waiting">Waiting for nodes… power on a node — it appears here as soon as it joins.</div>
+    </div>
+    <div class="panel">
+      <h2>Live events <small id="evcount"></small></h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <div class="nodes" id="nodes"></div>
+
+  <div class="grid2">
+    <div class="panel"><h2>Signal strength (RSSI) at the gateway</h2><div class="chartbox"><canvas id="ch-rssi"></canvas></div></div>
+    <div class="panel"><h2>Temperature sent by the nodes</h2><div class="chartbox"><canvas id="ch-temp"></canvas></div></div>
+  </div>
+</main>
+<footer>Updates instantly when TTN receives something · <span id="upd">–</span></footer>
+
+<script>
+const NODES = {
+  "ra08h-node-1":  { color:"#1f5fa8", hw:"Elecrow RA-08H board · Ai-Thinker RA-08H" },
+  "lr1262-node-2": { color:"#7a1f80", hw:"Elecrow LR1262 board · STM32WLE5 (our IN865 firmware)" },
+};
+const ORDER = ["ra08h-node-1", "lr1262-node-2"];
+const EXTRA = ["#0d9488", "#c2410c", "#4d7c0f", "#be185d"];
+function info(id) { if (!NODES[id]) NODES[id] = { color: EXTRA[Object.keys(NODES).length % EXTRA.length], hw:"LoRaWAN end node" }; return NODES[id]; }
+const fmtTime = t => new Date(t).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+function ago(s) { s = Math.max(0, Math.round(s)); if (s < 60) return s + " s ago"; if (s < 3600) return Math.round(s/60) + " min ago"; return Math.round(s/3600) + " h ago"; }
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let STATE = null, received = 0, seenLog = 0, firstLoad = true;
+const sortIds = ids => ids.sort((a,b) => ((ORDER.indexOf(a)+1)||99) - ((ORDER.indexOf(b)+1)||99) || a.localeCompare(b));
+
+// ---------------- network diagram ----------------
+const SVGNS = "http://www.w3.org/2000/svg";
+const POS = { cloud:{x:450,y:52}, gw:{x:450,y:178} };
+function el(tag, attrs, parent, text) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+
+function drawNet() {
+  const svg = document.getElementById("net"); svg.innerHTML = "";
+  const devs = STATE ? STATE.devices : [];
+  const ids = sortIds(devs.map(d => d.id));
+  const gwName = (STATE && STATE.status.gateways[0]) || "winds-lab-lora";
+  // cloud (TTN)
+  el("line", {x1:POS.cloud.x, y1:POS.cloud.y, x2:POS.gw.x, y2:POS.gw.y, stroke:"#94a3b8", "stroke-width":3}, svg);
+  el("text", {x:POS.gw.x+12, y:118, "font-size":12, fill:"#6b7785"}, svg, "Internet (phone hotspot)");
+  el("rect", {x:350, y:22, width:200, height:58, rx:29, fill:"#e0ecfb", stroke:"#1f5fa8", "stroke-width":2}, svg);
+  el("text", {x:450, y:47, "text-anchor":"middle", "font-size":14, "font-weight":600, fill:"#1d2733"}, svg, "The Things Network");
+  el("text", {x:450, y:65, "text-anchor":"middle", "font-size":11, fill:"#6b7785"}, svg, "network server · eu1");
+  // node links first (under the boxes)
+  const n = ids.length;
+  ids.forEach((id, i) => {
+    const d = devs.find(x => x.id === id);
+    const x = n === 1 ? 450 : 90 + i * (720 / Math.max(1, n - 1)), y = 330;
+    POS[id] = {x, y};
+    const on = d.state === "online";
+    el("line", {x1:x, y1:y-26, x2:POS.gw.x, y2:POS.gw.y+24, stroke: on ? "#16a34a" : "#cbd5e1", "stroke-width": on ? 3 : 2,
+      "stroke-dasharray": on ? "" : "6 6"}, svg);
+    const mx = (x + POS.gw.x) / 2, my = (y - 26 + POS.gw.y + 24) / 2;
+    if (on && d.last && d.last.gateways && d.last.gateways[0]) {
+      const g = d.last.gateways[0];
+      el("text", {x: mx + (x < 450 ? -8 : 8), y: my, "text-anchor": x < 450 ? "end" : "start", "font-size":11, fill:"#16a34a"}, svg,
+        `LoRa ${d.last.freq_mhz ?? ""} MHz · SF${d.last.sf ?? "?"} · ${g.rssi} dBm`);
+    }
+  });
+  // gateway
+  el("rect", {x:360, y:POS.gw.y-24, width:180, height:48, rx:8, fill:"#1d2733"}, svg);
+  el("text", {x:450, y:POS.gw.y-3, "text-anchor":"middle", "font-size":13, "font-weight":600, fill:"#fff"}, svg, "Gateway");
+  el("text", {x:450, y:POS.gw.y+14, "text-anchor":"middle", "font-size":11, fill:"#cbd5e1"}, svg, gwName);
+  // nodes
+  ids.forEach(id => {
+    const d = devs.find(x => x.id === id), p = POS[id], c = info(id).color, on = d.state === "online";
+    const g = el("g", {id: "n-" + id}, svg);
+    el("rect", {x:p.x-78, y:p.y-26, width:156, height:52, rx:10, fill: on ? c : "#e5e7eb", stroke: c, "stroke-width":2}, g);
+    el("text", {x:p.x, y:p.y-5, "text-anchor":"middle", "font-size":13, "font-weight":600, fill: on ? "#fff" : "#6b7785"}, g, id);
+    el("text", {x:p.x, y:p.y+13, "text-anchor":"middle", "font-size":11, fill: on ? "#fff" : "#9ca3af"}, g, on ? "● CONNECTED" : "○ OFFLINE");
+  });
+  document.getElementById("waiting").style.display = n ? "none" : "block";
+}
+
+// a dot travelling along a path of points
+function travel(points, color, ms) {
+  const svg = document.getElementById("net");
+  const dot = el("circle", {r:7, fill:color, stroke:"#fff", "stroke-width":2}, svg);
+  const segs = []; let total = 0;
+  for (let i = 1; i < points.length; i++) { const l = Math.hypot(points[i].x-points[i-1].x, points[i].y-points[i-1].y); segs.push(l); total += l; }
+  const t0 = performance.now();
+  return new Promise(res => {
+    function step(now) {
+      let dist = Math.min(1, (now - t0) / ms) * total, i = 0;
+      while (i < segs.length - 1 && dist > segs[i]) { dist -= segs[i]; i++; }
+      const f = segs[i] ? Math.min(1, dist / segs[i]) : 1;
+      dot.setAttribute("cx", points[i].x + (points[i+1].x - points[i].x) * f);
+      dot.setAttribute("cy", points[i].y + (points[i+1].y - points[i].y) * f);
+      if (now - t0 < ms) requestAnimationFrame(step); else { dot.remove(); res(); }
+    }
+    requestAnimationFrame(step);
+  });
+}
+function packetUp(id) {
+  const p = POS[id]; if (!p) return;
+  travel([{x:p.x, y:p.y-26}, {x:POS.gw.x, y:POS.gw.y+24}, {x:POS.gw.x, y:POS.gw.y-24}, {x:POS.cloud.x, y:POS.cloud.y+28}], info(id).color, 1500);
+}
+async function joinAnim(id) {
+  const p = POS[id]; if (!p) return;
+  const pts = [{x:p.x, y:p.y-26}, {x:POS.gw.x, y:POS.gw.y+24}, {x:POS.gw.x, y:POS.gw.y-24}, {x:POS.cloud.x, y:POS.cloud.y+28}];
+  await travel(pts, "#f59e0b", 1300);            // join request up
+  await travel(pts.slice().reverse(), "#16a34a", 1300);   // join accept down
+}
+
+// ---------------- node cards ----------------
+function card(d) {
+  const c = info(d.id).color, L = d.last || {}, dec = L.decoded || {}, g = (L.gateways || [])[0];
+  const on = d.state === "online";
+  const v = (k, val, s) => `<div class="val"><div class="k">${k}</div><div class="v">${val}</div><div class="s">${s || "&nbsp;"}</div></div>`;
+  return `<div class="node" id="c-${esc(d.id)}">
+    <div class="top" style="background:${c}">
+      <div><div class="name">${esc(d.id)}</div><div class="hw">${esc(info(d.id).hw)}</div></div>
+      <span class="st ${on ? "online" : "offline"}"><span class="dot ${on ? "on" : "off"}"></span>${on ? "CONNECTED" : "OFFLINE"}</span>
+    </div>
+    <div class="vals">
+      ${v("Joined", d.joined_at ? fmtTime(d.joined_at) : "before page start", d.joined_at ? "seen live on this page" : "")}
+      ${v("Last heard", d.last_seen ? ago(d.age_s) : "–", d.last_seen ? fmtTime(d.last_seen) : "")}
+      ${v("Messages", d.n_up, d.joined_at ? "since join" : "")}
+      ${v("Temperature", "temperature" in dec ? Number(dec.temperature).toFixed(1) + " °C" : "–", "RP2040 chip sensor")}
+      ${v("RSSI / SNR", g ? `${g.rssi} dBm` : "–", g ? `SNR ${g.snr} dB · ${esc(g.id)}` : "")}
+      ${v("Radio", L.sf ? "SF" + L.sf : "–", (L.freq_mhz ? L.freq_mhz + " MHz" : "") + (L.f_cnt != null ? " · FCnt " + L.f_cnt : ""))}
+    </div></div>`;
+}
+
+// ---------------- log ----------------
+const KIND = { join:"JOINED", up:"DATA", offline:"OFFLINE", online:"CONNECTED", info:"INFO" };
+function renderLog(log) {
+  const box = document.getElementById("log");
+  box.innerHTML = log.slice().reverse().map((e, i) =>
+    `<div class="ev ${(!firstLoad && i < log.length - seenLog) ? "new" : ""}"><span class="t">${fmtTime(e.time)}</span>` +
+    `<span class="badge b-${e.kind}">${KIND[e.kind] || e.kind}</span><span>` +
+    (e.device ? `<span class="tag" style="background:${info(e.device).color}">${esc(e.device)}</span>` : "") + esc(e.text) + `</span></div>`).join("");
+  seenLog = log.length;
+}
+
+// ---------------- charts ----------------
+function lineChart(id, yTitle) {
+  return new Chart(document.getElementById(id), { type:"line", data:{datasets:[]},
+    options:{ animation:false, maintainAspectRatio:false, parsing:false, interaction:{mode:"nearest", intersect:false},
+      scales:{ x:{type:"linear", bounds:"data", ticks:{callback:v => fmtTime(v), maxTicksLimit:6}}, y:{title:{display:true, text:yTitle}} },
+      plugins:{ legend:{position:"bottom"}, tooltip:{callbacks:{title:it => fmtTime(it[0].parsed.x)}} },
+      elements:{ point:{radius:2}, line:{tension:.25, borderWidth:2} } } });
+}
+const chRssi = window.Chart ? lineChart("ch-rssi", "RSSI (dBm)") : null;
+const chTemp = window.Chart ? lineChart("ch-temp", "°C") : null;
+function renderCharts(devs) {
+  if (!chRssi) return;
+  const ser = key => sortIds(devs.map(d => d.id)).map(id => { const d = devs.find(x => x.id === id);
+    return { label:id, borderColor:info(id).color, backgroundColor:info(id).color,
+      data:d.history.filter(h => h[key] != null).map(h => ({x:new Date(h.t).getTime(), y:h[key]})) }; });
+  chRssi.data.datasets = ser("rssi"); chTemp.data.datasets = ser("temp"); chRssi.update(); chTemp.update();
+}
+
+// ---------------- main ----------------
+function render(msg) {
+  STATE = msg.state; const st = STATE.status, ev = msg.event || {};
+  const err = document.getElementById("err"); err.style.display = st.error ? "block" : "none"; err.textContent = st.error || "";
+  const online = STATE.devices.filter(d => d.state === "online").length;
+  const dot = document.getElementById("dot"), live = document.getElementById("live");
+  if (st.mqtt === "connected") { dot.className = "dot on"; live.textContent = `LIVE · ${online} of ${STATE.devices.length} nodes connected`; }
+  else { dot.className = "dot " + (st.mqtt === "error" ? "off" : "wait"); live.textContent = "TTN live feed: " + st.mqtt; }
+  drawNet();
+  document.getElementById("nodes").innerHTML = sortIds(STATE.devices.map(d => d.id)).map(id => card(STATE.devices.find(d => d.id === id))).join("");
+  renderLog(STATE.log); firstLoad = false;
+  document.getElementById("evcount").textContent = received ? received + " live messages received" : "";
+  renderCharts(STATE.devices);
+  document.getElementById("upd").textContent = "last update " + fmtTime(STATE.server_time);
+  if (ev.type === "up") { received++; document.getElementById("evcount").textContent = received + " live messages received"; packetUp(ev.device); pulse(ev.device); }
+  if (ev.type === "join") { joinAnim(ev.device); pulse(ev.device); }
+}
+function pulse(id) { const c = document.getElementById("c-" + id); if (c) { c.classList.remove("pulse"); void c.offsetWidth; c.classList.add("pulse"); } }
+
+function connect() {
+  const es = new EventSource("/stream");
+  es.onmessage = e => render(JSON.parse(e.data));
+  es.onerror = () => { document.getElementById("live").textContent = "page lost the dashboard server — retrying…"; document.getElementById("dot").className = "dot off"; };
+}
+connect();
+// keep "x s ago" fresh between events
+setInterval(async () => { try { const s = await (await fetch("/state", {cache:"no-store"})).json();
+  if (!STATE) return; STATE = s;
+  document.getElementById("nodes").innerHTML = sortIds(s.devices.map(d => d.id)).map(id => card(s.devices.find(d => d.id === id))).join("");
+} catch (e) {} }, 10000);
+</script>
+</body>
+</html>
